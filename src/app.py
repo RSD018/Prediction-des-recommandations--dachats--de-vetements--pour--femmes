@@ -8,11 +8,11 @@ import streamlit as st
 
 try:
     for _k, _v in {
-        "theme.base": "light",
-        "theme.primaryColor": "#D81B60",
-        "theme.backgroundColor": "#FFF7FA",
-        "theme.secondaryBackgroundColor": "#FCE4EC",
-        "theme.textColor": "#2D1420",
+        "theme.base": "dark",
+        "theme.primaryColor": "#FF4D8D",
+        "theme.backgroundColor": "#0B0714",
+        "theme.secondaryBackgroundColor": "#1B1230",
+        "theme.textColor": "#EDE7F6",
     }.items():
         st._config.set_option(_k, _v)
 except Exception:
@@ -292,6 +292,10 @@ section[data-testid="stSidebar"] div[role="radiogroup"] > label:has(input:checke
 
 st.markdown(h(CSS), unsafe_allow_html=True)
 
+# Thème sombre commun à toute l'application (voir src/ui_dark.py)
+from ui_dark import apply_app_skin, dark_bar, html_table, scroll_to_result
+apply_app_skin()
+
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 MODELS_DIR = PROJECT_ROOT / "models"
 if not MODELS_DIR.exists():
@@ -319,6 +323,17 @@ PAGES = [
     "ℹ️ À propos",
 ]
 
+# Pages supplémentaires (src/views/), affichées dans le même menu, avant « À propos »
+NEW_PAGES = [
+    "🌙 Dashboard Interactif",
+    "📉 ROC & Confusion",
+    "🔎 Analyse d'un Avis",
+    "🏆 Comparaison des Modèles",
+    "📂 Prédiction par Lot",
+    "🧠 Explorateur de Mots",
+]
+NAV = PAGES[:6] + NEW_PAGES + [PAGES[6]]
+
 
 ticker_items = [
     "✦ NOUVELLE COLLECTION AUTOMNE-HIVER",
@@ -343,7 +358,7 @@ st.markdown(
 
 with st.sidebar:
     st.markdown('<div class="side-title" style="margin-top:0;">Navigation</div>', unsafe_allow_html=True)
-    st.radio("Navigation", PAGES, key="page", label_visibility="collapsed")
+    st.radio("Navigation", NAV, key="page", label_visibility="collapsed")
     st.markdown(
         h("""
         <div class="side-brand">Recommandations d'achats</div>
@@ -579,6 +594,8 @@ if page == PAGES[1]:
                         unsafe_allow_html=True,
                     )
 
+                    scroll_to_result()  # fait défiler la page jusqu'au résultat
+
                 except Exception as e:
                     st.error(f"Erreur lors de l'exécution du modèle : {e}")
 
@@ -649,15 +666,12 @@ if page == PAGES[2]:
     }
 ])
 
-    st.dataframe(
-        benchmark_data.style.highlight_max(subset=["Accuracy", "F1-Score"], color="#F8BBD0"),
-        use_container_width=True,
-        hide_index=True
-    )
+    st.markdown(html_table(benchmark_data, best_cols=["Accuracy", "F1-Score"]), unsafe_allow_html=True)
 
     st.markdown('<div class="section-title" style="margin-top:2rem;">📈 Graphique Comparatif (F1-Score)</div>', unsafe_allow_html=True)
     chart_df = benchmark_data.set_index("Modèle")[["F1-Score", "Accuracy"]]
-    st.bar_chart(chart_df, color=["#D81B60", "#F8BBD0"])
+    dark_bar(chart_df, ["#FF4D8D", "#8B5CF6"], y_range=[0.8, 1.0], key="perf_bar")
+    st.caption("Axe vertical tronqué à 0,80 pour mieux distinguer les modèles.")
 
 # ==============================================================================
 # ONGLET 3 : STATISTIQUES DU DATASET
@@ -684,7 +698,7 @@ if page == PAGES[3]:
             "Classe": ["Recommandé (1)", "Non Recommandé (0)"],
             "Proportion (%)": [82.22, 17.78]
         }).set_index("Classe")
-        st.bar_chart(target_dist, color="#D81B60")
+        dark_bar(target_dist, ["#FF4D8D"], suffix=" %", key="stat_target")
 
     with col_b:
         st.markdown("#### Répartition par Département")
@@ -692,7 +706,7 @@ if page == PAGES[3]:
             "Département": ["Tops", "Dresses", "Bottoms", "Intimate", "Jackets", "Trend"],
             "Nombre d'avis": [10468, 6319, 3799, 1735, 1032, 112]
         }).set_index("Département")
-        st.bar_chart(dept_dist, color="#F06292")
+        dark_bar(dept_dist, ["#8B5CF6"], key="stat_dept")
 
 # ==============================================================================
 # PAGE 5 : DÉCOUVERTES CLÉS
@@ -869,6 +883,14 @@ if page == PAGES[6]:
         """),
         unsafe_allow_html=True,
     )
+
+
+# ==============================================================================
+# PAGES SUPPLÉMENTAIRES (src/views/)
+# ==============================================================================
+if page in NEW_PAGES:
+    from views import render_page
+    render_page(NEW_PAGES.index(page))
 
 
 st.markdown(
