@@ -613,9 +613,9 @@ if page == PAGES[2]:
     with m1:
         st.markdown('<div class="metric-card"><div class="metric-val">6</div><div class="metric-lbl">Modèles Évalués</div></div>', unsafe_allow_html=True)
     with m2:
-        st.markdown('<div class="metric-card"><div class="metric-val">0.9550</div><div class="metric-lbl">Meilleur F1-Score</div></div>', unsafe_allow_html=True)
+        st.markdown('<div class="metric-card"><div class="metric-val">0.9622</div><div class="metric-lbl">Meilleur F1-Score</div></div>', unsafe_allow_html=True)
     with m3:
-        st.markdown('<div class="metric-card"><div class="metric-val">0.9650</div><div class="metric-lbl">Meilleur ROC-AUC</div></div>', unsafe_allow_html=True)
+        st.markdown('<div class="metric-card"><div class="metric-val">0.9775</div><div class="metric-lbl">Meilleur ROC-AUC</div></div>', unsafe_allow_html=True)
     with m4:
         st.markdown('<div class="metric-card"><div class="metric-val">Linear SVC</div><div class="metric-lbl">Modèle Champion</div></div>', unsafe_allow_html=True)
 
