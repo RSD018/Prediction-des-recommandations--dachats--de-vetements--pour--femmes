@@ -1389,22 +1389,10 @@ if page == PAGES[2]:
     )
     render_model_analysis(PROJECT_ROOT)
 
-<<<<<<< HEAD
-    m1, m2, m3, m4 = st.columns(4)
-    with m1:
-        st.markdown('<div class="metric-card"><div class="metric-val">6</div><div class="metric-lbl">Modèles Évalués</div></div>', unsafe_allow_html=True)
-    with m2:
-        st.markdown('<div class="metric-card"><div class="metric-val">0.9622</div><div class="metric-lbl">Meilleur F1-Score</div></div>', unsafe_allow_html=True)
-    with m3:
-        st.markdown('<div class="metric-card"><div class="metric-val">0.9775</div><div class="metric-lbl">Meilleur ROC-AUC</div></div>', unsafe_allow_html=True)
-    with m4:
-        st.markdown('<div class="metric-card"><div class="metric-val">Linear SVC</div><div class="metric-lbl">Modèle Champion</div></div>', unsafe_allow_html=True)
-=======
     # Recherche des métriques dans les emplacements du projet.
     metrics_path = PROJECT_ROOT / "notebooks" / "evaluation_metrics.csv"
     if not metrics_path.exists():
         metrics_path = Path(__file__).resolve().parent / "notebooks" / "evaluation_metrics.csv"
->>>>>>> origin/main
 
     if not metrics_path.exists():
         st.error(
@@ -1430,14 +1418,6 @@ if page == PAGES[2]:
         _normalize_metric_name(col): col for col in benchmark_data.columns
     }
 
-<<<<<<< HEAD
-    st.markdown(html_table(benchmark_data, best_cols=["Accuracy", "F1-Score"]), unsafe_allow_html=True)
-
-    st.markdown('<div class="section-title" style="margin-top:2rem;">📈 Graphique Comparatif (F1-Score)</div>', unsafe_allow_html=True)
-    chart_df = benchmark_data.set_index("Modèle")[["F1-Score", "Accuracy"]]
-    dark_bar(chart_df, ["#FF4D8D", "#8B5CF6"], y_range=[0.8, 1.0], key="perf_bar")
-    st.caption("Axe vertical tronqué à 0,80 pour mieux distinguer les modèles.")
-=======
     def _find_metric_column(candidates):
         for candidate in candidates:
             key = _normalize_metric_name(candidate)
@@ -1445,7 +1425,9 @@ if page == PAGES[2]:
                 return normalized_columns[key]
         return None
 
-    model_col = _find_metric_column(["Modèle", "Model", "Classifier", "Estimator", "Algorithm"])
+    model_col = _find_metric_column(
+        ["Modèle", "Model", "Classifier", "Estimator", "Algorithm"]
+    )
     if model_col is None:
         # Certains exports CSV enregistrent le nom du modèle dans la première colonne.
         model_col = benchmark_data.columns[0]
@@ -1469,7 +1451,7 @@ if page == PAGES[2]:
         if column is not None and column != "Modèle":
             available_metrics[display_name] = column
 
-    # Convertit les métriques en valeurs numériques pour les tableaux et graphiques.
+    # Convertit les métriques en valeurs numériques pour le tableau et le graphique.
     for display_name, source_column in available_metrics.items():
         benchmark_data[display_name] = pd.to_numeric(
             benchmark_data[source_column], errors="coerce"
@@ -1479,7 +1461,10 @@ if page == PAGES[2]:
         "Accuracy", "Precision", "Recall", "F1-Score", "F1-macro",
         "F1-weighted", "Balanced Accuracy", "ROC-AUC"
     ]
-    display_metrics = [m for m in preferred_metrics if m in available_metrics]
+    display_metrics = [
+        metric for metric in preferred_metrics
+        if metric in available_metrics
+    ]
 
     if not display_metrics:
         st.error(
@@ -1488,46 +1473,60 @@ if page == PAGES[2]:
         )
         st.stop()
 
-    # Cartes calculées à partir des résultats du CSV, jamais à partir de valeurs fixes.
-    primary_metric = "F1-macro" if "F1-macro" in display_metrics else (
-        "F1-Score" if "F1-Score" in display_metrics else display_metrics[0]
+    valid_metrics = [
+        metric for metric in display_metrics
+        if benchmark_data[metric].notna().any()
+    ]
+    if not valid_metrics:
+        st.error("Les colonnes de métriques reconnues ne contiennent aucune valeur numérique.")
+        st.stop()
+
+    primary_metric = (
+        "F1-macro" if "F1-macro" in valid_metrics
+        else "F1-Score" if "F1-Score" in valid_metrics
+        else valid_metrics[0]
     )
     best_row = benchmark_data.loc[benchmark_data[primary_metric].idxmax()]
     best_model_name = str(best_row["Modèle"])
     best_primary_value = best_row[primary_metric]
 
-    metric_cards = st.columns(4)
-    with metric_cards[0]:
+    m1, m2, m3, m4 = st.columns(4)
+    with m1:
         st.markdown(
             f'<div class="metric-card"><div class="metric-val">{len(benchmark_data)}</div>'
-            '<div class="metric-lbl">Modèles évalués</div></div>',
+            '<div class="metric-lbl">Modèles Évalués</div></div>',
             unsafe_allow_html=True
         )
-    with metric_cards[1]:
+    with m2:
         st.markdown(
             f'<div class="metric-card"><div class="metric-val">{best_primary_value:.4f}</div>'
             f'<div class="metric-lbl">Meilleur {primary_metric}</div></div>',
             unsafe_allow_html=True
         )
-    with metric_cards[2]:
-        if "ROC-AUC" in display_metrics and benchmark_data["ROC-AUC"].notna().any():
-            best_auc = benchmark_data["ROC-AUC"].max()
-            auc_value = f"{best_auc:.4f}"
-        else:
-            auc_value = "N/D"
+    with m3:
+        best_auc = (
+            benchmark_data["ROC-AUC"].max()
+            if "ROC-AUC" in valid_metrics
+            else None
+        )
+        auc_value = f"{best_auc:.4f}" if best_auc is not None else "N/D"
         st.markdown(
             f'<div class="metric-card"><div class="metric-val">{auc_value}</div>'
             '<div class="metric-lbl">Meilleur ROC-AUC</div></div>',
             unsafe_allow_html=True
         )
-    with metric_cards[3]:
+    with m4:
         st.markdown(
-            f'<div class="metric-card"><div class="metric-val" style="font-size:1.25rem;">{best_model_name}</div>'
-            f'<div class="metric-lbl">Meilleur modèle ({primary_metric})</div></div>',
+            f'<div class="metric-card"><div class="metric-val" style="font-size:1.25rem;">'
+            f'{best_model_name}</div>'
+            f'<div class="metric-lbl">Modèle Champion</div></div>',
             unsafe_allow_html=True
         )
 
-    st.caption(f"Source : {metrics_path.name} · Critère de classement principal : {primary_metric}")
+    st.caption(
+        f"Source : {metrics_path.name} · "
+        f"Critère principal : {primary_metric}"
+    )
 
     # Tableau comparatif : conserve aussi les éventuelles colonnes d'hyperparamètres.
     columns_to_show = ["Modèle"] + display_metrics
@@ -1539,32 +1538,28 @@ if page == PAGES[2]:
     columns_to_show += extra_columns
     table_data = benchmark_data[columns_to_show].copy()
 
-    st.markdown("### Tableau comparatif des performances")
-    st.dataframe(
-        table_data.style.format(
-            {col: "{:.4f}" for col in display_metrics},
-            na_rep="N/A"
-        ).highlight_max(
-            subset=[col for col in display_metrics if table_data[col].notna().any()],
-            color="#F8BBD0"
-        ),
-        use_container_width=True,
-        hide_index=True
+    st.markdown(
+        html_table(table_data, best_cols=valid_metrics),
+        unsafe_allow_html=True
     )
 
-    # Comparaison graphique des métriques réellement disponibles.
     chart_metrics = [
         metric for metric in ["F1-macro", "Balanced Accuracy", "ROC-AUC", "Accuracy"]
-        if metric in display_metrics and benchmark_data[metric].notna().any()
+        if metric in valid_metrics
     ]
-
     if chart_metrics:
         st.markdown(
-            '<div class="section-title" style="margin-top:2rem;">📈 Comparaison visuelle des modèles</div>',
+            '<div class="section-title" style="margin-top:2rem;">'
+            '📈 Graphique Comparatif</div>',
             unsafe_allow_html=True
         )
         chart_df = benchmark_data.set_index("Modèle")[chart_metrics]
-        st.bar_chart(chart_df, use_container_width=True)
+        dark_bar(
+            chart_df,
+            ["#FF4D8D", "#8B5CF6", "#38BDF8", "#F59E0B"][:len(chart_metrics)],
+            y_range=[0.0, 1.0],
+            key="perf_bar"
+        )
 
     st.info(
         f"Lecture : le modèle mis en avant est **{best_model_name}**, "
@@ -1572,7 +1567,6 @@ if page == PAGES[2]:
         "Le F1-macro et la Balanced Accuracy sont particulièrement utiles lorsque "
         "les classes sont déséquilibrées."
     )
->>>>>>> origin/main
 
 # ==============================================================================
 # ONGLET 3 : STATISTIQUES DU DATASET
