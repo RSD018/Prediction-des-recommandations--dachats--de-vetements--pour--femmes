@@ -13,11 +13,11 @@ from sklearn.feature_extraction.text import CountVectorizer
 
 try:
     for _k, _v in {
-        "theme.base": "light",
-        "theme.primaryColor": "#D81B60",
-        "theme.backgroundColor": "#FFF7FA",
-        "theme.secondaryBackgroundColor": "#FCE4EC",
-        "theme.textColor": "#2D1420",
+        "theme.base": "dark",
+        "theme.primaryColor": "#FF4D8D",
+        "theme.backgroundColor": "#0B0714",
+        "theme.secondaryBackgroundColor": "#1B1230",
+        "theme.textColor": "#EDE7F6",
     }.items():
         st._config.set_option(_k, _v)
 except Exception:
@@ -296,6 +296,10 @@ section[data-testid="stSidebar"] div[role="radiogroup"] > label:has(input:checke
 """
 
 st.markdown(h(CSS), unsafe_allow_html=True)
+
+# Thème sombre commun à toute l'application (voir src/ui_dark.py)
+from ui_dark import apply_app_skin, dark_bar, html_table, scroll_to_result
+apply_app_skin()
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 MODELS_DIR = PROJECT_ROOT / "models"
@@ -1098,6 +1102,17 @@ PAGES = [
     "👗 Recommandation Hybride",
 ]
 
+# Pages supplémentaires (src/views/), affichées dans le même menu, avant « À propos »
+NEW_PAGES = [
+    "🌙 Dashboard Interactif",
+    "📉 ROC & Confusion",
+    "🔎 Analyse d'un Avis",
+    "🏆 Comparaison des Modèles",
+    "📂 Prédiction par Lot",
+    "🧠 Explorateur de Mots",
+]
+NAV = PAGES[:6] + NEW_PAGES + [PAGES[6]]
+
 
 ticker_items = [
     "✦ NOUVELLE COLLECTION AUTOMNE-HIVER",
@@ -1123,7 +1138,7 @@ st.markdown(
 
 with st.sidebar:
     st.markdown('<div class="side-title" style="margin-top:0;">Navigation</div>', unsafe_allow_html=True)
-    st.radio("Navigation", PAGES, key="page", label_visibility="collapsed")
+    st.radio("Navigation", NAV, key="page", label_visibility="collapsed")
     st.markdown(
         h("""
         <div class="side-brand">Recommandations d'achats</div>
@@ -1359,6 +1374,8 @@ if page == PAGES[1]:
                         unsafe_allow_html=True,
                     )
 
+                    scroll_to_result()  # fait défiler la page jusqu'au résultat
+
                 except Exception as e:
                     st.error(f"Erreur lors de l'exécution du modèle : {e}")
 
@@ -1408,7 +1425,9 @@ if page == PAGES[2]:
                 return normalized_columns[key]
         return None
 
-    model_col = _find_metric_column(["Modèle", "Model", "Classifier", "Estimator", "Algorithm"])
+    model_col = _find_metric_column(
+        ["Modèle", "Model", "Classifier", "Estimator", "Algorithm"]
+    )
     if model_col is None:
         # Certains exports CSV enregistrent le nom du modèle dans la première colonne.
         model_col = benchmark_data.columns[0]
@@ -1432,7 +1451,7 @@ if page == PAGES[2]:
         if column is not None and column != "Modèle":
             available_metrics[display_name] = column
 
-    # Convertit les métriques en valeurs numériques pour les tableaux et graphiques.
+    # Convertit les métriques en valeurs numériques pour le tableau et le graphique.
     for display_name, source_column in available_metrics.items():
         benchmark_data[display_name] = pd.to_numeric(
             benchmark_data[source_column], errors="coerce"
@@ -1442,7 +1461,10 @@ if page == PAGES[2]:
         "Accuracy", "Precision", "Recall", "F1-Score", "F1-macro",
         "F1-weighted", "Balanced Accuracy", "ROC-AUC"
     ]
-    display_metrics = [m for m in preferred_metrics if m in available_metrics]
+    display_metrics = [
+        metric for metric in preferred_metrics
+        if metric in available_metrics
+    ]
 
     if not display_metrics:
         st.error(
@@ -1451,46 +1473,60 @@ if page == PAGES[2]:
         )
         st.stop()
 
-    # Cartes calculées à partir des résultats du CSV, jamais à partir de valeurs fixes.
-    primary_metric = "F1-macro" if "F1-macro" in display_metrics else (
-        "F1-Score" if "F1-Score" in display_metrics else display_metrics[0]
+    valid_metrics = [
+        metric for metric in display_metrics
+        if benchmark_data[metric].notna().any()
+    ]
+    if not valid_metrics:
+        st.error("Les colonnes de métriques reconnues ne contiennent aucune valeur numérique.")
+        st.stop()
+
+    primary_metric = (
+        "F1-macro" if "F1-macro" in valid_metrics
+        else "F1-Score" if "F1-Score" in valid_metrics
+        else valid_metrics[0]
     )
     best_row = benchmark_data.loc[benchmark_data[primary_metric].idxmax()]
     best_model_name = str(best_row["Modèle"])
     best_primary_value = best_row[primary_metric]
 
-    metric_cards = st.columns(4)
-    with metric_cards[0]:
+    m1, m2, m3, m4 = st.columns(4)
+    with m1:
         st.markdown(
             f'<div class="metric-card"><div class="metric-val">{len(benchmark_data)}</div>'
-            '<div class="metric-lbl">Modèles évalués</div></div>',
+            '<div class="metric-lbl">Modèles Évalués</div></div>',
             unsafe_allow_html=True
         )
-    with metric_cards[1]:
+    with m2:
         st.markdown(
             f'<div class="metric-card"><div class="metric-val">{best_primary_value:.4f}</div>'
             f'<div class="metric-lbl">Meilleur {primary_metric}</div></div>',
             unsafe_allow_html=True
         )
-    with metric_cards[2]:
-        if "ROC-AUC" in display_metrics and benchmark_data["ROC-AUC"].notna().any():
-            best_auc = benchmark_data["ROC-AUC"].max()
-            auc_value = f"{best_auc:.4f}"
-        else:
-            auc_value = "N/D"
+    with m3:
+        best_auc = (
+            benchmark_data["ROC-AUC"].max()
+            if "ROC-AUC" in valid_metrics
+            else None
+        )
+        auc_value = f"{best_auc:.4f}" if best_auc is not None else "N/D"
         st.markdown(
             f'<div class="metric-card"><div class="metric-val">{auc_value}</div>'
             '<div class="metric-lbl">Meilleur ROC-AUC</div></div>',
             unsafe_allow_html=True
         )
-    with metric_cards[3]:
+    with m4:
         st.markdown(
-            f'<div class="metric-card"><div class="metric-val" style="font-size:1.25rem;">{best_model_name}</div>'
-            f'<div class="metric-lbl">Meilleur modèle ({primary_metric})</div></div>',
+            f'<div class="metric-card"><div class="metric-val" style="font-size:1.25rem;">'
+            f'{best_model_name}</div>'
+            f'<div class="metric-lbl">Modèle Champion</div></div>',
             unsafe_allow_html=True
         )
 
-    st.caption(f"Source : {metrics_path.name} · Critère de classement principal : {primary_metric}")
+    st.caption(
+        f"Source : {metrics_path.name} · "
+        f"Critère principal : {primary_metric}"
+    )
 
     # Tableau comparatif : conserve aussi les éventuelles colonnes d'hyperparamètres.
     columns_to_show = ["Modèle"] + display_metrics
@@ -1502,32 +1538,28 @@ if page == PAGES[2]:
     columns_to_show += extra_columns
     table_data = benchmark_data[columns_to_show].copy()
 
-    st.markdown("### Tableau comparatif des performances")
-    st.dataframe(
-        table_data.style.format(
-            {col: "{:.4f}" for col in display_metrics},
-            na_rep="N/A"
-        ).highlight_max(
-            subset=[col for col in display_metrics if table_data[col].notna().any()],
-            color="#F8BBD0"
-        ),
-        use_container_width=True,
-        hide_index=True
+    st.markdown(
+        html_table(table_data, best_cols=valid_metrics),
+        unsafe_allow_html=True
     )
 
-    # Comparaison graphique des métriques réellement disponibles.
     chart_metrics = [
         metric for metric in ["F1-macro", "Balanced Accuracy", "ROC-AUC", "Accuracy"]
-        if metric in display_metrics and benchmark_data[metric].notna().any()
+        if metric in valid_metrics
     ]
-
     if chart_metrics:
         st.markdown(
-            '<div class="section-title" style="margin-top:2rem;">📈 Comparaison visuelle des modèles</div>',
+            '<div class="section-title" style="margin-top:2rem;">'
+            '📈 Graphique Comparatif</div>',
             unsafe_allow_html=True
         )
         chart_df = benchmark_data.set_index("Modèle")[chart_metrics]
-        st.bar_chart(chart_df, use_container_width=True)
+        dark_bar(
+            chart_df,
+            ["#FF4D8D", "#8B5CF6", "#38BDF8", "#F59E0B"][:len(chart_metrics)],
+            y_range=[0.0, 1.0],
+            key="perf_bar"
+        )
 
     st.info(
         f"Lecture : le modèle mis en avant est **{best_model_name}**, "
@@ -1561,7 +1593,7 @@ if page == PAGES[3]:
             "Classe": ["Recommandé (1)", "Non Recommandé (0)"],
             "Proportion (%)": [82.22, 17.78]
         }).set_index("Classe")
-        st.bar_chart(target_dist, color="#D81B60")
+        dark_bar(target_dist, ["#FF4D8D"], suffix=" %", key="stat_target")
 
     with col_b:
         st.markdown("#### Répartition par Département")
@@ -1569,7 +1601,7 @@ if page == PAGES[3]:
             "Département": ["Tops", "Dresses", "Bottoms", "Intimate", "Jackets", "Trend"],
             "Nombre d'avis": [10468, 6319, 3799, 1735, 1032, 112]
         }).set_index("Département")
-        st.bar_chart(dept_dist, color="#F06292")
+        dark_bar(dept_dist, ["#8B5CF6"], key="stat_dept")
 
     st.markdown("---")
     render_eda_dashboard(*load_datasets())
@@ -2238,6 +2270,14 @@ if page == PAGES[7]:
         """),
         unsafe_allow_html=True,
     )
+
+
+# ==============================================================================
+# PAGES SUPPLÉMENTAIRES (src/views/)
+# ==============================================================================
+if page in NEW_PAGES:
+    from views import render_page
+    render_page(NEW_PAGES.index(page))
 
 
 st.markdown(

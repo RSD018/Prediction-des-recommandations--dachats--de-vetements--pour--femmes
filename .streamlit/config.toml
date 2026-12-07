@@ -1,0 +1,7 @@
+[theme]
+base = "dark"
+primaryColor = "#FF4D8D"
+backgroundColor = "#0B0714"
+secondaryBackgroundColor = "#1B1230"
+textColor = "#EDE7F6"
+font = "sans serif"
