@@ -1,0 +1,8 @@
+﻿Expérience,Précision (1),Rappel (1),F1 (1),Rappel (0),F1 macro,MCC,ROC-AUC
+Linear SVC balanced + seuil optimisé (-0.22),0.9745,0.9495,0.9618,0.8849,0.8986,0.7992,0.9776
+SMOTE + Logistic Regression,0.978,0.9445,0.961,0.9017,0.8983,0.8001,0.977
+Linear SVC (class_weight='balanced'),0.985,0.9355,0.9596,0.9341,0.8982,0.8037,0.9776
+RandomUnderSampler + Logistic Regression,0.9858,0.9326,0.9585,0.9376,0.8961,0.8005,0.9771
+Logistic Regression (class_weight=balanced),0.9847,0.9331,0.9582,0.9329,0.8952,0.7982,0.9777
+XGBoost (scale_pos_weight),0.9865,0.9295,0.9572,0.9412,0.8937,0.7968,0.9759
+Random Forest (class_weight=balanced_subsample),0.9406,0.9718,0.9559,0.7158,0.8656,0.7352,0.9704

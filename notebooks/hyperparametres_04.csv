@@ -1,0 +1,15 @@
+Modèle,Hyperparamètre,Valeur retenue,Espace de recherche,Critère de sélection
+Gradient Boosting,learning_rate,0.1,[0.1],"F1 (classe 1), validation croisée 3 plis"
+Gradient Boosting,max_depth,3,[3],"F1 (classe 1), validation croisée 3 plis"
+Gradient Boosting,n_estimators,100,"[100, 200]","F1 (classe 1), validation croisée 3 plis"
+Gradient Boosting,SelectKBest k,2000,fixé,"test F, ajusté dans chaque pli"
+Gradient Boosting,subsample,0.8,fixé,boosting stochastique (plus rapide)
+Soft Voting,voting,soft,"{hard, soft}",moyenne des probabilités
+Soft Voting,"poids (NB, RF)","(1, 3)","[(1, 1), (1, 2), (1, 3), (2, 1), (3, 1)]",F1 macro hors-échantillon (3 plis)
+Soft Voting,NB alpha,0.1,notebook 03,"F1, validation croisée"
+Soft Voting,RF n_estimators,200,notebook 03,"F1, validation croisée"
+Linear SVC,class_weight,balanced,"{None, balanced}",rappel de la classe 0 et F1 macro
+Linear SVC,seuil de décision,-0.22,"[-1, 1], 81 valeurs",F1 macro hors-échantillon (5 plis)
+XGBoost,scale_pos_weight,0.2163,négatifs / positifs,compensation du déséquilibre
+LSA-100,n_components,100,"{100, 300}",comparaison sur le test (même protocole)
+LSA-300,n_components,300,"{100, 300}",comparaison sur le test (même protocole)
