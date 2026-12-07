@@ -124,3 +124,16 @@ webencodings==0.6.1
 websocket-client==1.9.2
 websockets==16.1.1
 widgetsnbextension==4.0.16
+gxboost ==3.4.1 
+
+# Outils de développement : tests et notebooks
+-r requirements.txt
+pytest>=8.0
+jupyterlab>=4.0
+nbformat>=5.9
+nbclient>=0.10
+ipykernel>=6.29
+# Facultatif : uniquement pour la représentation Word2Vec du notebook 08 (sans gensim, le notebook saute cette ligne)
+gensim>=4.3
+
+
