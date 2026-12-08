@@ -1,0 +1,36 @@
+\documentclass[11pt,a4paper]{report}
+
+% Préambule : packages, couleurs, styles et commandes communes
+\input{preambule.tex}
+
+\begin{document}
+
+% Couverture, résumé et listes
+\input{frontmatter/pages_initiales.tex}
+
+% Corps du rapport
+\input{chapitres/01_introduction.tex}
+\input{chapitres/02_cadre_theorique.tex}
+\input{chapitres/03_jeu_de_donnees.tex}
+\input{chapitres/04_organisation_projet.tex}
+\input{chapitres/05_exploration_nettoyage.tex}
+\input{chapitres/06_pretraitement.tex}
+\input{chapitres/07_modelisation.tex}
+\input{chapitres/08_resultats_evaluation.tex}
+\input{chapitres/09_application_streamlit.tex}
+\input{chapitres/12_ensemble_learning.tex}
+\input{chapitres/13_analyse_erreurs.tex}
+\input{chapitres/14_nlp_recommandation_hybride.tex}
+\input{chapitres/10_discussion_perspectives.tex}
+\input{chapitres/11_conclusion.tex}
+
+% Références bibliographiques
+\input{chapitres/references.tex}
+
+% Annexes
+\appendix
+\input{annexes/A1_reproduction.tex}
+\input{annexes/A2_derivation_metriques.tex}
+\input{annexes/A3_glossaire.tex}
+
+\end{document}

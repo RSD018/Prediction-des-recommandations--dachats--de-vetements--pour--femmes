@@ -14,7 +14,6 @@ cffi==2.1.1
 charset-normalizer==3.5.1
 click==8.5.0
 cloudpickle==3.1.2
-colorama==0.4.6
 comm==0.2.3
 contourpy==1.4.0
 cycler==0.12.1
@@ -88,7 +87,6 @@ pyparsing==3.3.2
 python-dateutil==2.9.0.post0
 python-json-logger==4.2.0
 python-multipart==0.0.32
-pywinpty==3.0.5
 PyYAML==6.0.3
 pyzmq==27.2.0
 referencing==0.37.0
@@ -124,16 +122,5 @@ webencodings==0.6.1
 websocket-client==1.9.2
 websockets==16.1.1
 widgetsnbextension==4.0.16
-gxboost ==3.4.1 
-
-# Outils de développement : tests et notebooks
--r requirements.txt
-pytest>=8.0
-jupyterlab>=4.0
-nbformat>=5.9
-nbclient>=0.10
-ipykernel>=6.29
-# Facultatif : uniquement pour la représentation Word2Vec du notebook 08 (sans gensim, le notebook saute cette ligne)
-gensim>=4.3
-
-
+xgboost==3.4.1
+plotly==7.2.0

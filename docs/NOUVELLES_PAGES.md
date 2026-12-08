@@ -2,9 +2,10 @@
 
 Toutes les pages sont désormais dans **le même menu latéral** de `src/app.py`, avec le même en-tête et le même style.
 
-## Menu (13 pages)
+## Menu (16 pages)
 Pages d'origine : Accueil, Prédiction en Direct, Performance des Modèles, Statistiques du Dataset, Découvertes Clés, Tests d'hypothèses.
 Pages ajoutées : Dashboard Interactif, ROC & Confusion, Analyse d'un Avis, Comparaison des Modèles, Prédiction par Lot, Explorateur de Mots.
+Pages d'ensemble et d'analyse : Ensemble Learning (avant les pages ajoutées), Analyse des erreurs, Recommandation Hybride.
 Puis : À propos.
 
 ## Fichiers

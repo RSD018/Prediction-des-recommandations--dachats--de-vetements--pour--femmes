@@ -1,0 +1,70 @@
+\chapter{Apprentissage ensembliste : boosting, vote et Gradient Boosting}\label{chap:ensemble}
+Les premiers modèles comparés dans le chapitre~\ref{chap:modeles} sont des apprenants individuels ou une forêt aléatoire. Le dépôt contient une extension expérimentale consacrée à l'\textbf{apprentissage ensembliste} (\textit{Ensemble Learning}), réalisée dans \code{04\_ensemble\_learning.ipynb}. L'objectif est de vérifier si la combinaison de plusieurs estimateurs peut améliorer le compromis entre détection des avis recommandés et détection de la classe minoritaire \gl{non recommandé}. Les expériences réutilisent le même découpage stratifié de 4\,693 avis de test et les mêmes transformations déjà apprises.
+
+\section{Principe général}
+Un ensemble combine plusieurs modèles pour construire une décision collective. Deux familles sont étudiées :
+\begin{itemize}
+\item \textbf{Bagging} : plusieurs apprenants sont entraînés en parallèle sur des échantillons ou sous-ensembles différents, puis leurs décisions sont agrégées. La forêt aléatoire constitue la référence de cette famille.
+\item \textbf{Boosting} : les apprenants sont construits successivement. Chaque étape cherche à corriger les erreurs ou les résidus laissés par les étapes précédentes. AdaBoost, XGBoost et Gradient Boosting appartiennent à cette famille.
+\item \textbf{Vote souple} (\textit{Soft Voting}) : les probabilités prédites par plusieurs modèles sont combinées, ici celles du Naïve Bayes multinomial et de la forêt aléatoire.
+\end{itemize}
+
+\section{Protocole expérimental}
+Le notebook \code{04\_ensemble\_learning.ipynb} reconstruit le découpage train/test avec \code{random\_state=42} et stratification. Le préprocesseur sauvegardé est appliqué en mode \code{transform} sur les données concernées. Une vérification de reproductibilité s'assure que le Linear SVC retrouve sa performance de référence. Les modèles réglables sont comparés par \code{GridSearchCV} avec validation croisée stratifiée à six plis et un score F1. Les principales grilles explorées sont :
+\begin{itemize}
+\item \textbf{AdaBoost} : 50, 100 ou 200 estimateurs ; taux d'apprentissage 0,5 ou 1 ; arbres de profondeur 1 ou 2.
+\item \textbf{XGBoost} : 100, 200 ou 300 estimateurs ; taux d'apprentissage 0,05, 0,1 ou 0,5 ; profondeur 3 ou 5.
+\item \textbf{Soft Voting} : plusieurs pondérations relatives entre Naïve Bayes et Random Forest.
+\end{itemize}
+Une Random Forest de 200 arbres est réentraînée comme référence commune pour comparer bagging et boosting.
+
+\section{Résultats comparatifs}
+Le Tableau~\ref{tab:ensemble-extension} reprend les résultats exacts exportés dans \code{models/ensemble\_class\_metrics.csv}. Les quatre effectifs de la matrice de confusion sont indiqués pour comprendre les métriques de la classe minoritaire.
+
+\begin{ltab}[\footnotesize]{B{0.20}C{0.10}C{0.10}C{0.10}C{0.10}C{0.10}C{0.10}C{0.10}C{0.10}}{Comparaison des modèles sur le jeu de test (seuil 0,5)}{tab:ensemble-extension}{\hc{Modèle}&\hc{Accuracy}&\hc{F1 (0)}&\hc{Rappel (0)}&\hc{F1 (1)}&\hc{ROC-AUC}&\hc{TN}&\hc{FP}&\hc{FN / TP}}
+AdaBoost & 0,9339 & \textbf{0,8247} & \textbf{0,8741} & 0,9593 & 0,9743 & 729 & 105 & 205 / 3654\\
+XGBoost & 0,9339 & 0,8187 & 0,8393 & 0,9596 & 0,9733 & 700 & 134 & 176 / 3683\\
+Soft Voting (NB + RF) & 0,9361 & 0,8125 & 0,7794 & 0,9615 & 0,9737 & 650 & 184 & 116 / 3743\\
+Random Forest & 0,9346 & 0,8048 & 0,7590 & 0,9607 & 0,9723 & 633 & 201 & 106 / 3753\\
+Linear SVC & \textbf{0,9378} & 0,8237 & 0,8177 & \textbf{0,9622} & \textbf{0,9775} & 682 & 152 & 140 / 3719\\
+\end{ltab}
+
+Le Linear SVC conserve la meilleure accuracy et la meilleure ROC-AUC. AdaBoost obtient en revanche le meilleur F1 de la classe 0 (0,8247) et le meilleur rappel de cette classe (0,8741). Le choix du modèle dépend donc de la priorité : performance globale et classement pour le Linear SVC, ou détection plus forte des avis non recommandés pour AdaBoost. Le Soft Voting et la Random Forest ont un rappel de classe 0 plus faible, malgré une accuracy globale élevée.
+
+\section{Zoom sur le Gradient Boosting}
+Le notebook ajoute un modèle \textbf{Gradient Boosting} scikit-learn, optimisé sur une grille comprenant le nombre d'estimateurs, la profondeur, le nombre de variables candidates et le sous-échantillonnage. La meilleure configuration exportée dans \code{reports/gradient\_boosting\_best\_params.csv} est :
+\[
+n_{\mathrm{estimators}}=400,\quad
+\text{max\_depth}=5,\quad
+\text{max\_features}=0{,}1,\quad
+\text{learning\_rate}=0{,}1,\quad
+\text{subsample}=0{,}8.
+\]
+Elle obtient un F1 macro moyen de validation croisée de 0,9013 (écart-type 0,0038). Sur le jeu de test, le Gradient Boosting atteint une accuracy de 0,9374, un F1 de classe 1 de 0,9616, un F1 de classe 0 de 0,8299, un F1 macro de 0,8957 et une ROC-AUC de 0,9767. Il est donc compétitif, sans dépasser le Linear SVC sur l'accuracy ni l'AUC ; il dépasse légèrement ce dernier sur le F1 de la classe minoritaire.
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.88\textwidth]{figures/gradient_boosting_vs_ensembles.png}
+\caption{Comparaison du Gradient Boosting et des autres méthodes ensemblistes sur le jeu de test.}
+\label{fig:gb-ensembles}
+\end{figure}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.86\textwidth]{figures/gradient_boosting_cv.png}
+\caption{Résultats de validation croisée du Gradient Boosting selon les configurations testées.}
+\label{fig:gb-cv}
+\end{figure}
+
+\section{Interprétation des variables}
+Le fichier \code{reports/gradient\_boosting\_importance.csv} attribue une importance de 0,6552 à la variable numérique \code{Rating}. Les variables textuelles suivantes incluent notamment \code{disappointed} (0,0197), \code{returned} (0,0151) et \code{wanted love} (0,0137). Cette distribution confirme que la note est le signal dominant, tandis que les termes du texte apportent des indices complémentaires. Une importance d'arbre mesure la contribution à la réduction d'impureté dans le modèle ; elle ne démontre pas une relation causale.
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.88\textwidth]{figures/gradient_boosting_importance.png}
+\caption{Variables les plus importantes selon le Gradient Boosting.}
+\label{fig:gb-importance}
+\end{figure}
+
+\section{Bilan}
+L'expérience ensembliste n'identifie pas un vainqueur universel. Le Linear SVC reste le modèle de référence pour la prédiction générale, alors qu'AdaBoost et Gradient Boosting sont intéressants lorsque le rappel de la classe minoritaire devient prioritaire. Cette comparaison motive l'analyse détaillée des erreurs du chapitre~\ref{chap:erreurs-detail}.

@@ -1,0 +1,70 @@
+\chapter{Enrichissement NLP et recommandation hybride}\label{chap:nlp-hybride}
+Le dépôt prolonge la classification initiale par deux pistes complémentaires : l'enrichissement du texte des avis par des caractéristiques de sentiment et de taille, puis un prototype de recommandation hybride. Ces expériences sont documentées dans les notebooks \code{08\_text\_representations.ipynb} et \code{09\_nlp\_sentiment\_and\_hybrid\_recommender.ipynb}. Elles restent fondées sur des méthodes classiques : TF-IDF, régression logistique, extraction par expressions régulières, similarité cosinus et calibration probabiliste.
+
+\section{Comparaison des représentations textuelles}
+Le notebook 08 compare plusieurs représentations sur le même corpus. Le Tableau~\ref{tab:text-representations} montre que le TF-IDF de caractères (n-grammes de 3 à 5 caractères) obtient le meilleur F1 macro de test parmi les représentations textuelles testées (0,8334), avec 26\,000 dimensions. Il dépasse le sac de mots un-gramme (0,7974) et le TF-IDF lexical (0,8154 à 0,8192). La réduction de dimension LSA à 200 dimensions réduit la taille de la représentation, mais n'améliore pas le F1 macro dans cette expérience.
+
+\begin{ltab}[\footnotesize]{B{0.30}C{0.13}C{0.15}C{0.15}C{0.12}C{0.15}}{Comparaison des représentations textuelles}{tab:text-representations}{\hc{Représentation}&\hc{Dimensions}&\hc{F1 macro CV}&\hc{F1 macro test}&\hc{F1 (0)}&\hc{ROC-AUC}}
+Bag of Words (1-gramme) & 13\,000 & 0,7914 & 0,7974 & 0,6624 & 0,9027\\
+TF-IDF (1-gramme) & 13\,000 & 0,8124 & 0,8154 & 0,6888 & 0,9313\\
+TF-IDF (1--2 grammes) & 13\,000 & 0,8174 & 0,8192 & 0,6963 & 0,9341\\
+TF-IDF caractères (3--5) & 26\,000 & \textbf{0,8265} & \textbf{0,8334} & \textbf{0,7224} & \textbf{0,9431}\\
+LSA (200 dimensions) & 200 & 0,8085 & 0,8015 & 0,6653 & 0,9289\\
+\end{ltab}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.88\textwidth]{figures/text_representations.png}
+\caption{Comparaison des représentations textuelles évaluées dans le notebook 08.}
+\label{fig:text-representations}
+\end{figure}
+
+\section{Extraction des informations de taille}
+Le dataset ne possède pas de colonne dédiée à la taille morphologique. Le notebook 09 tente donc de récupérer des informations explicites dans les avis à l'aide d'expressions régulières et de règles lexicales : taille de la personne en centimètres, taille portée (XS à XXL ou valeurs numériques), et appréciations telles que \gl{runs small}, \gl{runs large} ou \gl{true to size}. Les champs extraits sont incomplets : la taille en centimètres est renseignée dans environ 19,2\,\% des avis, la taille ordinale dans 13,1\,\% et la taille numérique dans 6,5\,\%. Une absence d'information ne signifie donc pas une taille nulle.
+
+\section{Score de sentiment appris à partir du texte}
+Le sentiment est estimé à partir du titre et du texte de l'avis avec une représentation TF-IDF en n-grammes de 1 à 3, suivie d'une régression logistique. La polarité utilisée pour construire la cible auxiliaire est dérivée de la note (\code{Rating >= 4}). Le score produit est ensuite ajouté aux variables du modèle principal. Pour éviter qu'un pli reçoive une prédiction de sentiment issue de son propre apprentissage, le notebook utilise des prédictions hors-pli (\code{cross\_val\_predict}). Les transformations sont réajustées dans les plis du pipeline d'évaluation.
+
+\section{Étude d'ablation : apport des caractéristiques NLP}
+Le Tableau~\ref{tab:nlp-ablation} reprend les résultats exportés dans \code{reports/nlp\_hybrid\_results.csv}. Le modèle hybride complet obtient un F1 macro test de 0,9028 et une ROC-AUC de 0,9796. Par rapport au tabulaire seul, le F1 macro augmente d'environ 0,0169. L'ajout des tailles seules apporte un gain beaucoup plus faible ; le sentiment contribue davantage. Sans la note \code{Rating}, le modèle hybride conserve un F1 macro de 0,8403, alors que le tabulaire seul tombe à 0,4522. Le texte enrichi apporte donc une information utile lorsque la note est absente, même si la note reste une variable dominante lorsqu'elle est disponible.
+
+\begin{ltab}[\footnotesize]{B{0.36}C{0.15}C{0.15}C{0.12}C{0.12}C{0.10}}{Ablation du pipeline NLP hybride}{tab:nlp-ablation}{\hc{Variante}&\hc{F1 macro CV}&\hc{F1 macro test}&\hc{F1 (0)}&\hc{ROC-AUC}&\hc{Brier}}
+A. Tabulaire seul & 0,8959 & 0,8859 & 0,8152 & 0,9716 & 0,0446\\
+B. + tailles extraites & 0,8968 & 0,8872 & 0,8161 & 0,9731 & 0,0440\\
+C. + sentiment & 0,9072 & 0,8985 & 0,8333 & 0,9793 & 0,0406\\
+D. Hybride complet & \textbf{0,9072} & \textbf{0,9028} & \textbf{0,8403} & \textbf{0,9796} & \textbf{0,0401}\\
+E. TF-IDF direct & 0,9065 & 0,8958 & 0,8283 & 0,9775 & 0,0414\\
+A'. Tabulaire seul, sans Rating & 0,4521 & 0,4522 & 0,0024 & 0,5503 & 0,1457\\
+D'. Hybride complet, sans Rating & 0,8386 & 0,8403 & 0,7352 & 0,9497 & 0,0654\\
+E'. TF-IDF direct, sans Rating & 0,7864 & 0,7886 & 0,6380 & 0,9365 & 0,0745\\
+\end{ltab}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.88\textwidth]{figures/nlp_hybrid_ablation.png}
+\caption{Résultats de l'étude d'ablation des caractéristiques NLP et de la note.}
+\label{fig:nlp-ablation}
+\end{figure}
+
+\section{Prototype de recommandation hybride}
+Le notebook 09 construit un prototype distinct de la classification binaire d'un avis. La cliente renseigne un profil (âge, taille en centimètres, taille habituelle, silhouette et style). Le système combine deux composantes :
+\begin{enumerate}
+\item une estimation de probabilité à partir d'avis de profils proches, avec pondération par noyaux gaussiens sur l'âge et les informations de taille, lissage bayésien et calibration ;
+\item une similarité textuelle entre les mots-clés du profil et le profil textuel de chaque produit, construit à partir du centroïde TF-IDF des avis associés au produit.
+\end{enumerate}
+Le score de classement est une combinaison pondérée :
+\[
+S(u,i)=\alpha\,P(\text{recommandation}\mid u,i)
++(1-\alpha)\,\operatorname{sim}_{\mathrm{TFIDF}}(u,i),
+\]
+où $u$ désigne le profil de la cliente, $i$ un article et $\alpha$ un poids réglable dans l'application. Cette formule décrit le score de classement du prototype ; elle ne doit pas être confondue avec la probabilité calibrée de la première composante.
+
+\section{Calibration et limites de la recommandation}\label{sec:calib}
+Les métriques exportées dans \code{reports/reco\_metrics.csv} donnent une ROC-AUC de 0,5826 pour la meilleure variante isotonic, un score de Brier de 0,1438 et un ECE de 0,0158. La variante sigmoïde obtient une ROC-AUC de 0,5809, un Brier de 0,1436 et un ECE de 0,0101. La constante de référence a une ROC-AUC de 0,5 et un Brier de 0,1454. La calibration améliore donc légèrement la qualité des probabilités, mais le pouvoir de classement entre produits reste limité : une AUC proche de 0,58 ne permet pas de présenter les suggestions comme une recommandation fortement discriminante. L'interface doit afficher la probabilité, le nombre d'avis disponible et l'incertitude, et les suggestions doivent être interprétées comme exploratoires.
+
+\begin{calloutwarn}{Précaution d'interprétation}
+Une bonne calibration ne garantit pas un bon classement. Un modèle peut annoncer des probabilités globalement cohérentes avec les fréquences observées tout en séparant peu les produits les uns des autres. Le ROC-AUC proche de 0,58 impose donc une interprétation prudente du recommandeur.
+\end{calloutwarn}
+
+\section{Bilan}
+Les expériences NLP montrent que le sentiment apporte un gain mesurable à la classification et que les informations de taille enrichissent le profil lorsque ces données sont présentes dans le texte. Le recommandeur hybride constitue un prototype fonctionnel et expérimental, mais son pouvoir discriminant doit être amélioré et validé sur davantage de produits et de profils avant toute utilisation décisionnelle.

@@ -1,0 +1,210 @@
+% !TEX program = pdflatex
+% =============================================================================
+%  Prédiction des recommandations d'achats de vêtements pour femmes
+%  Rapport technique -- Mini-projet de Data Mining, année académique 2026/2027
+%
+%  Compilation :  pdflatex main.tex   (deux passes)   ou   latexmk -pdf main.tex
+%  Document autonome : aucune image externe, toutes les figures sont dessinées
+%  avec TikZ / pgfplots.  Paquets : distribution TeX Live / MiKTeX / Overleaf.
+% =============================================================================
+% ----------------------------- Encodage et polices ---------------------------
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{amsmath,amssymb,graphicx}
+\usepackage{mathptmx}                  % Times (texte et mathématiques)
+\usepackage[scaled=0.92]{helvet}       % Helvetica : titres, en-têtes
+\usepackage{courier}                   % Courier : code
+\usepackage{microtype}
+
+% ----------------------------- Langue (français) -----------------------------
+\makeatletter
+\IfFileExists{french.ldf}{%
+  \usepackage[french]{babel}%
+  \frenchbsetup{StandardLists=true}%
+}{%
+  % Repli pour une installation TeX sans babel-french (aperçu uniquement)
+  \def\og{\guillemotleft\nobreak\,}%
+  \def\fg{\unskip\nobreak\,\guillemotright}%
+  \def\figurename{Figure}\def\tablename{Tableau}%
+  \def\chaptername{Chapitre}\def\appendixname{Annexe}%
+  \hyphenpenalty=10000 \exhyphenpenalty=50 \tolerance=3000
+}
+\makeatother
+\newcommand{\gl}[1]{\og #1\fg{}}       % « guillemets français »
+
+% ----------------------------- Mise en page ----------------------------------
+\usepackage[a4paper,left=2.5cm,right=2.5cm,top=2.8cm,bottom=2.7cm,
+            headheight=14pt,headsep=0.85cm,footskip=1.05cm]{geometry}
+\usepackage{parskip}
+\linespread{1.07}
+\setlength{\parskip}{0.55em plus 0.15em minus 0.05em}
+\setlength{\emergencystretch}{3em}
+\raggedbottom
+\usepackage{enumitem}
+\setlist{itemsep=2pt,topsep=3pt,parsep=0pt}
+\setlist[itemize]{leftmargin=1.45em,label=\textbullet}
+\setlist[enumerate]{leftmargin=1.75em}
+\usepackage{needspace}
+\usepackage{etoolbox}
+
+% ----------------------------- Couleurs --------------------------------------
+\usepackage[table]{xcolor}
+\definecolor{navy}{HTML}{1F3A5F}
+\definecolor{azur}{HTML}{2F5D8A}
+\definecolor{ardoise}{HTML}{5C6573}
+\definecolor{rose}{HTML}{C86A89}
+\definecolor{vert}{HTML}{4C9A7B}
+\definecolor{ambre}{HTML}{E0A030}
+\definecolor{rowalt}{HTML}{F2F4F8}
+\definecolor{rulegray}{HTML}{C9CED6}
+\definecolor{codebg}{HTML}{F6F8FA}
+\definecolor{codeframe}{HTML}{D0D7DE}
+
+% ----------------------------- Titres ----------------------------------------
+\usepackage{titlesec}
+\titleformat{\chapter}[block]
+  {\raggedright\sffamily\bfseries\fontsize{25}{29}\selectfont\color{navy}}
+  {\thechapter\hspace{0.6em}}{0pt}{}[{\vspace{4pt}\color{azur}\titlerule[0.9pt]}]
+\titleformat{name=\chapter,numberless}[block]
+  {\raggedright\sffamily\bfseries\fontsize{25}{29}\selectfont\color{navy}}
+  {}{0pt}{}[{\vspace{4pt}\color{azur}\titlerule[0.9pt]}]
+\titlespacing*{\chapter}{0pt}{-4pt}{24pt}
+\titleformat{\section}{\sffamily\bfseries\fontsize{15}{18}\selectfont\color{navy}}{\thesection}{0.65em}{}
+\titlespacing*{\section}{0pt}{17pt plus 4pt minus 2pt}{7pt plus 2pt}
+\titleformat{\subsection}{\sffamily\bfseries\fontsize{11.5}{14}\selectfont\color{azur}}{\thesubsection}{0.65em}{}
+\titlespacing*{\subsection}{0pt}{12pt plus 3pt minus 2pt}{4pt plus 1pt}
+\setcounter{secnumdepth}{2}
+\setcounter{tocdepth}{1}
+\numberwithin{equation}{chapter}
+
+% ----------------------------- En-têtes et pieds de page ---------------------
+\usepackage{fancyhdr}
+\usepackage{lastpage}
+\newcommand{\hdrfont}{\sffamily\footnotesize\color{ardoise}}
+\renewcommand{\chaptermark}[1]{\markboth{\thechapter\ #1}{}}
+\fancypagestyle{plain}{%
+  \fancyhf{}%
+  \fancyhead[L]{\hdrfont Prédiction des recommandations d'achats --- Rapport technique}%
+  \fancyhead[R]{\hdrfont\nouppercase{\leftmark}}%
+  \fancyfoot[L]{\hdrfont Mini-projet de Data Mining --- Année académique 2026/2027}%
+  \fancyfoot[R]{\hdrfont Page \thepage\ / \pageref{LastPage}}%
+  \renewcommand{\headrulewidth}{0.4pt}\renewcommand{\footrulewidth}{0.4pt}%
+  \renewcommand{\headrule}{{\color{rulegray}\hrule width\headwidth height\headrulewidth}}%
+  \renewcommand{\footrule}{{\color{rulegray}\hrule width\headwidth height\footrulewidth}}%
+}
+\pagestyle{plain}
+
+% Chapitres non numérotés (Résumé, Références) et listes en français
+\makeatletter
+\newcommand{\starchapter}[1]{\chapter*{#1}\addcontentsline{toc}{chapter}{#1}\markboth{#1}{}}
+\newcommand{\frontlist}[2]{\chapter*{#1}\markboth{#1}{}\@starttoc{#2}}
+\makeatother
+
+% ----------------------------- Table des matières ----------------------------
+\usepackage{tocloft}
+\renewcommand{\cftdotsep}{1.6}
+\renewcommand{\cftchapfont}{\sffamily\bfseries\color{navy}}
+\renewcommand{\cftchappagefont}{\sffamily\bfseries\color{navy}}
+\renewcommand{\cftchapleader}{\sffamily\bfseries\color{navy}\cftdotfill{\cftdotsep}}
+\setlength{\cftbeforechapskip}{10pt plus 1pt}
+\setlength{\cftchapnumwidth}{1.6em}
+\setlength{\cftsecindent}{1.4em}\setlength{\cftsecnumwidth}{2.7em}
+\renewcommand{\cftsecfont}{\small}\renewcommand{\cftsecpagefont}{\small}
+\setlength{\cftbeforesecskip}{3pt}
+\renewcommand{\cftfigpresnum}{Figure~}\renewcommand{\cftfigaftersnum}{\ ---}
+\setlength{\cftfignumwidth}{5.6em}\setlength{\cftfigindent}{0pt}
+\renewcommand{\cfttabpresnum}{Tableau~}\renewcommand{\cfttabaftersnum}{\ ---}
+\setlength{\cfttabnumwidth}{6.3em}\setlength{\cfttabindent}{0pt}
+\renewcommand{\cftfigfont}{\small}\renewcommand{\cftfigpagefont}{\small}
+\renewcommand{\cfttabfont}{\small}\renewcommand{\cfttabpagefont}{\small}
+\setlength{\cftbeforefigskip}{3pt}\setlength{\cftbeforetabskip}{3pt}
+
+% ----------------------------- Légendes --------------------------------------
+\usepackage{caption}
+\DeclareCaptionLabelSeparator{emdash}{~--- }
+\captionsetup{font={small,it,color=ardoise},labelfont={bf,it},labelsep=emdash,
+              justification=centering,width=0.92\linewidth}
+\captionsetup[table]{position=top,skip=5pt}
+\captionsetup[figure]{position=bottom,skip=6pt}
+\usepackage{float}
+
+% ----------------------------- Tableaux --------------------------------------
+\usepackage{array,longtable,multirow}
+\setlength{\tabcolsep}{5pt}
+\setlength{\extrarowheight}{2.2pt}
+\setlength{\LTpre}{6pt}\setlength{\LTpost}{8pt}
+\newcommand{\cw}[1]{\dimexpr#1\textwidth-2\tabcolsep\relax}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{\cw{#1}}}
+\newcolumntype{B}[1]{>{\raggedright\arraybackslash\bfseries}p{\cw{#1}}}
+\newcolumntype{C}[1]{>{\centering\arraybackslash}p{\cw{#1}}}
+\newcommand{\hc}[1]{\textcolor{white}{\sffamily\bfseries #1}}
+% ltab[taille]{colonnes}{légende}{étiquette}{en-tête}
+\newenvironment{ltab}[5][\small]
+  {\begingroup #1\renewcommand{\arraystretch}{1.12}%
+   \rowcolors{2}{white}{rowalt}%
+   \begin{longtable}{#2}
+   \caption{#3}\label{#4}\\
+   \rowcolor{navy}#5\\*
+   \endfirsthead
+   \rowcolor{navy}#5\\*
+   \endhead
+   \arrayrulecolor{rulegray}\hline\endfoot
+   \arrayrulecolor{rulegray}\hline\endlastfoot}
+  {\end{longtable}\endgroup}
+
+% ----------------------------- Code en ligne et blocs ------------------------
+\usepackage{url}
+\urlstyle{tt}
+\makeatletter
+\DeclareRobustCommand{\code}[1]{{\ttfamily\fontsize{\strip@pt\dimexpr\f@size pt*9/10\relax}{\f@baselineskip}\selectfont\detokenize{#1}}}
+\makeatother
+\renewcommand{\UrlFont}{\ttfamily\footnotesize}
+\usepackage{fancyvrb,pmboxdraw}
+\usepackage[most]{tcolorbox}
+\newtcolorbox{codebox}[1][]{enhanced,colback=codebg,colframe=codeframe,boxrule=0.5pt,arc=2pt,
+  left=6pt,right=6pt,top=4pt,bottom=4pt,before skip=7pt,after skip=9pt,#1}
+
+% Encadrés : note (bleu), mise en garde (ambre), piège (rose)
+\newtcolorbox{calloutnote}[1]{enhanced,breakable,frame hidden,boxrule=0pt,sharp corners,
+  borderline west={2.6pt}{0pt}{azur},colback=azur!8!white,left=9pt,right=8pt,top=6pt,bottom=6pt,
+  before skip=9pt,after skip=9pt,fontupper=\small,
+  before upper={\noindent{\sffamily\bfseries\small\color{navy}#1}\par\vspace{2pt}}}
+\newtcolorbox{calloutwarn}[1]{enhanced,breakable,frame hidden,boxrule=0pt,sharp corners,
+  borderline west={2.6pt}{0pt}{ambre},colback=ambre!10!white,left=9pt,right=8pt,top=6pt,bottom=6pt,
+  before skip=9pt,after skip=9pt,fontupper=\small,
+  before upper={\noindent{\sffamily\bfseries\small\color{ambre!45!black}#1}\par\vspace{2pt}}}
+\newtcolorbox{calloutpink}[1]{enhanced,breakable,frame hidden,boxrule=0pt,sharp corners,
+  borderline west={2.6pt}{0pt}{rose},colback=rose!9!white,left=9pt,right=8pt,top=6pt,bottom=6pt,
+  before skip=9pt,after skip=9pt,fontupper=\small,
+  before upper={\noindent{\sffamily\bfseries\small\color{rose!35!black}#1}\par\vspace{2pt}}}
+
+% ----------------------------- Figures (TikZ / pgfplots) ---------------------
+\usepackage{tikz}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.16}
+\usetikzlibrary{arrows.meta,positioning,calc,fit,backgrounds,shapes.geometric,babel}
+\tikzset{>=Stealth,
+  box/.style={rounded corners=3pt,draw=navy,fill=navy!6,line width=0.8pt,align=center,
+              font=\sffamily\scriptsize,inner sep=4pt,text=black},
+  boxrose/.style={box,draw=rose,fill=rose!12},
+  boxvert/.style={box,draw=vert,fill=vert!12},
+  flow/.style={-{Stealth[length=2.2mm]},draw=ardoise!80,line width=0.9pt}}
+\pgfplotsset{every axis/.append style={font=\sffamily\scriptsize,tick label style={font=\sffamily\tiny},
+  label style={font=\sffamily\scriptsize}}}
+\newcommand{\figtitle}[1]{{\sffamily\bfseries\small\color{navy}#1}}
+
+% ----------------------------- Divers ----------------------------------------
+\newcommand{\pc}{\,\%}                 % espace fine avant le signe \%
+\newcommand{\ie}{c'est-à-dire}
+\newcommand{\acompleter}[1]{\textcolor{ambre!55!black}{\textbf{[À COMPLÉTER~: #1]}}} % placeholder pour un résultat réel manquant
+\usepackage[hidelinks,unicode=true,pdfusetitle=false,
+  pdftitle={Prédiction des recommandations d'achats de vêtements pour femmes --- Rapport technique},
+  pdfauthor={Équipe projet Data Mining (dépôt GitHub RSD018)},
+  pdfsubject={Mini-projet de Data Mining 2026/2027 --- Classification supervisée},
+  pdfkeywords={Data Mining, classification supervisée, TF-IDF, SVM linéaire, GridSearchCV, Streamlit}]{hyperref}
+
+
+% Commandes globales utilisées dans les chapitres
+\newcommand{\VP}{\mathit{VP}}\newcommand{\FP}{\mathit{FP}}
+\newcommand{\FN}{\mathit{FN}}\newcommand{\VN}{\mathit{VN}}
+\newcommand{\bone}{\mathbf{1}}
