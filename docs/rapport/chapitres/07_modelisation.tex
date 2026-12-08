@@ -1,0 +1,247 @@
+\chapter{Modélisation et optimisation des hyperparamètres}\label{chap:modeles}
+Ce chapitre décrit le notebook \code{03_classification_models.ipynb}. Il présente le protocole expérimental, la théorie de chacun des six algorithmes comparés (principe, formules, hyperparamètres, atouts et limites sur des données textuelles creuses), la recherche systématique des hyperparamètres et la sélection du modèle final.
+
+\section{Protocole expérimental}
+Tous les modèles sont entraînés et évalués dans les mêmes conditions, ce qui garantit la comparabilité des résultats :
+\begin{enumerate}
+\item les six approches reçoivent les mêmes matrices d'entraînement et de test, issues du notebook 02 ;
+\item chaque modèle réglable est optimisé par \code{GridSearchCV} avec validation croisée stratifiée sur le seul jeu d'entraînement (le cahier des charges impose $K \geq 5$ plis) ;
+\item le meilleur estimateur de chaque recherche est ré-entraîné sur tout l'entraînement, puis évalué une seule fois sur le jeu de test avec trois métriques : accuracy, F1-score (classe 1) et ROC-AUC ;
+\item une graine aléatoire \code{random_state=42} est fixée pour les modèles à composante aléatoire (Decision Tree, Random Forest, Linear SVC) ;
+\item le modèle le plus performant est sérialisé dans \code{models/best_model.pkl}.
+\end{enumerate}
+
+\begin{ltab}{B{0.26}L{0.28}L{0.24}L{0.22}}{Les six approches comparées}{tab:six}{\hc{Modèle}&\hc{Famille}&\hc{Hyperparamètres à régler}&\hc{Optimisé par GridSearchCV}}
+Zero-R & Baseline & Aucun & Non (exempté)\\
+K-Nearest Neighbors & À base d'instances & Oui & Oui\\
+Decision Tree & Arbre de décision & Oui & Oui\\
+Random Forest & Ensemble d'arbres (bagging) & Oui & Oui\\
+Multinomial Naïve Bayes & Probabiliste (Bayes) & Oui (lissage) & Oui\\
+Linear SVC & Marge maximale (SVM linéaire) & Oui ($C$) & Oui\\
+\end{ltab}
+
+\section{Les algorithmes comparés}\label{sec:algos}
+\subsection{Zero-R : le baseline}
+Le classifieur Zero-R (règle zéro) ignore toutes les variables explicatives et prédit toujours la classe majoritaire de l'entraînement, ici la classe 1. Son accuracy attendue est donc égale à la proportion de cette classe : 0,8223 sur le jeu de test du projet. Il détecte tous les avis recommandés (rappel de 1) mais aucun avis non recommandé (spécificité de 0), et son F1-score vaut $2p/(1 + p) = 0{,}9025$. Il n'a aucun hyperparamètre et n'est donc pas optimisé. Son rôle est de fixer un plancher : un modèle qui ne le dépasse pas n'apporte aucune information. L'AUC d'un score constant vaut 0,5 ; elle n'est pas rapportée pour ce modèle (\gl{N/A} dans le tableau des résultats).
+
+\subsection{K-Nearest Neighbors (K-NN)}
+Le K-NN (Cover et Hart, 1967) est un algorithme \textit{à base d'instances} : il n'apprend aucun modèle explicite. Pour classer un nouvel avis $x$, il recherche les $K$ avis d'entraînement les plus proches selon une distance et prédit la classe majoritaire parmi eux (Figure~\ref{fig:knn}), éventuellement en pondérant chaque voisin par l'inverse de sa distance. Les distances usuelles sont la distance euclidienne, la distance de Manhattan et la distance cosinus :
+\begin{align}
+d_2(x,x') &= \sqrt{\sum_j (x_j - x'_j)^2} \qquad\qquad d_1(x,x') = \sum_j \lvert x_j - x'_j\rvert \label{eq:dist}\\
+d_{\cos}(x,x') &= 1 - \frac{x\cdot x'}{\lVert x\rVert\,\lVert x'\rVert} \label{eq:cosinus}
+\end{align}
+
+\begin{figure}[!htbp]
+\centering
+\begin{tikzpicture}[x=0.95cm,y=0.9cm]
+\draw[ardoise!30,thin] (0,0) rectangle (8.8,7.4);
+\foreach \x/\y in {2.29/4.16, 4.31/3.23, 3.18/2.39, 1.65/1.95, 1.55/3.88, 2.64/3.03, 1.96/1.76, 1.32/2.02, 3.39/2.92, 2.17/2.65, 1.06/4.19, 1.30/2.94, 5.16/0.30, 1.08/2.14, 2.83/1.10, 2.43/2.87, 2.90/0.39, 3.44/4.58, 3.20/2.14, 1.99/0.30, 3.25/4.48, 3.45/0.30, 2.21/2.79, 2.14/3.98, 0.69/2.15, 3.38/3.94}{\fill[rose] (\x,\y) circle (2.3pt);}
+\foreach \x/\y in {6.21/6.61, 6.65/4.18, 7.62/4.82, 3.96/5.90, 8.27/6.50, 7.25/5.62, 2.92/6.18, 6.20/2.36, 5.19/4.39, 7.33/5.54, 6.37/5.68, 4.34/3.14, 6.07/5.06, 5.98/5.21, 5.38/6.04, 6.24/4.68, 3.63/2.42, 4.20/5.22, 7.14/4.92, 6.85/6.73, 8.40/5.73, 7.87/5.67, 4.45/2.79, 6.37/6.42, 8.40/4.63, 6.61/5.27}{\fill[azur] (\x,\y) circle (2.3pt);}
+\draw[navy,dashed,thick] (4.30,4.10) circle (0.98);
+\draw[ardoise] (4.30,4.10) -- (4.31,3.23);
+\draw[ardoise] (4.30,4.10) -- (3.38,3.94);
+\draw[ardoise] (4.30,4.10) -- (5.19,4.39);
+\draw[ardoise] (4.30,4.10) -- (4.34,3.14);
+\draw[ardoise] (4.30,4.10) -- (3.44,4.58);
+\node[star,star points=5,star point ratio=2.4,fill=black,inner sep=1.6pt] at (4.30,4.10) {};
+\fill[rose] (0.45,6.85) circle (2.3pt);\node[font=\sffamily\scriptsize,anchor=west] at (0.7,6.85) {classe 0};
+\fill[azur] (0.45,6.40) circle (2.3pt);\node[font=\sffamily\scriptsize,anchor=west] at (0.7,6.40) {classe 1};
+\node[star,star points=5,star point ratio=2.4,fill=black,inner sep=1.4pt] at (0.45,5.95) {};\node[font=\sffamily\scriptsize,anchor=west] at (0.7,5.95) {nouvel avis};
+\node[font=\sffamily\scriptsize,text=azur] at (4.4,-0.55) {$K = 5$ : 2 voisins de classe 1 et 3 de classe 0};
+\end{tikzpicture}
+\caption{Principe du K-NN avec $K = 5$ : le nouvel avis (étoile) est classé selon la majorité de ses cinq plus proches voisins (données synthétiques).}\label{fig:knn}
+\end{figure}
+
+\begin{itemize}
+\item \textbf{Hyperparamètres.} Le nombre de voisins $K$, la pondération des voisins et la métrique de distance. Un $K$ petit donne un modèle très flexible (variance élevée, surapprentissage) ; un $K$ grand lisse la frontière (biais élevé).
+\item \textbf{Mise à l'échelle indispensable.} Les distances mélangent toutes les colonnes : sans standardisation, une variable de grande amplitude écrase les autres.
+\item \textbf{Malédiction de la dimension.} Dans un espace de plus de dix mille colonnes, les distances entre points tendent à se ressembler, et la notion de \gl{plus proche voisin} perd de son pouvoir discriminant. Pour des vecteurs TF-IDF normalisés en norme L2, la distance euclidienne au carré vaut $2(1 - \cos\theta)$ : distance euclidienne et distance cosinus classent alors les voisins de la même façon.
+\item \textbf{Coût.} Il n'y a pas d'entraînement, mais chaque prédiction exige de comparer l'avis à tous ceux de l'entraînement, ce qui est coûteux pour un grand jeu et de grandes dimensions.
+\end{itemize}
+
+\subsection{Arbre de décision (Decision Tree)}
+L'arbre de décision CART (Breiman et al., 1984) partitionne récursivement l'espace des variables par des tests simples (\gl{le terme \textit{perfect} a-t-il un poids supérieur à un seuil ?}). À chaque n\oe ud, l'algorithme choisit la variable et le seuil qui réduisent le plus l'\textbf{impureté} des n\oe uds enfants. Pour un n\oe ud $t$ contenant la proportion $p_k$ d'individus de la classe $k$, deux mesures d'impureté sont courantes, l'indice de Gini et l'entropie :
+\begin{align}
+G(t) &= 1 - \sum_k p_k^2 \qquad\qquad H(t) = -\sum_k p_k \log_2 p_k \label{eq:gini}\\
+\Delta I &= I(t) - \sum_{c\in\{\text{gauche},\,\text{droite}\}} \frac{n_c}{n_t}\, I(c) \label{eq:gain}
+\end{align}
+Le gain d'information $\Delta I$ mesure la baisse d'impureté obtenue par un découpage, $I$ désignant $G$ ou $H$. À titre d'illustration, avec les proportions 82,2\,\% / 17,8\,\% du projet, le n\oe ud racine a pour impureté de Gini 0,29 et pour entropie 0,68 bit (Figure~\ref{fig:gini}) ; une feuille parfaitement pure aurait une impureté nulle. La prédiction d'une feuille est la classe majoritaire de ses individus.
+
+\begin{figure}[!htbp]
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=0.72\textwidth,height=6.2cm,xmin=0,xmax=1,ymin=0,ymax=1.05,grid=major,grid style={gray!20},
+  xlabel={Proportion $p$ de la classe 1 dans le n\oe ud},ylabel={Impureté},
+  legend style={at={(0.03,0.97)},anchor=north west,draw=none,fill=white,font=\sffamily\tiny,legend cell align=left}]
+\addplot[rose,thick,domain=0.0005:0.9995,samples=200]{-(x*ln(x)+(1-x)*ln(1-x))/ln(2)};\addlegendentry{Entropie (bits)}
+\addplot[azur,thick,domain=0:1,samples=100]{2*x*(1-x)};\addlegendentry{Indice de Gini}
+\addplot[only marks,mark=*,mark size=2.2pt,rose] coordinates{(0.822,0.6756)};
+\addplot[only marks,mark=*,mark size=2.2pt,azur] coordinates{(0.822,0.2926)};
+\draw[ardoise,thin] (axis cs:0.60,0.17) -- (axis cs:0.815,0.285);
+\node[font=\sffamily\tiny,text=azur,align=left,anchor=east] at (axis cs:0.60,0.17) {n\oe ud racine du projet\\$p = 0{,}822 \rightarrow$ Gini $= 0{,}29$\\entropie $= 0{,}68$};
+\end{axis}
+\end{tikzpicture}
+\caption{Indice de Gini et entropie d'un n\oe ud binaire en fonction de la proportion $p$ de la classe 1 ; le point correspond au n\oe ud racine du projet.}\label{fig:gini}
+\end{figure}
+
+\begin{itemize}
+\item \textbf{Hyperparamètres.} Profondeur maximale, nombre minimal d'individus par feuille ou par découpage, critère (Gini ou entropie), paramètre d'élagage. Un arbre trop profond mémorise l'entraînement ; l'\textit{élagage} limite sa complexité.
+\item \textbf{Atouts.} Interprétabilité (les règles se lisent), insensibilité à l'échelle des variables, acceptation des matrices creuses.
+\item \textbf{Limites.} Forte variance (un petit changement des données peut produire un arbre très différent). Face à des milliers de variables textuelles faiblement informatives, chaque découpage n'utilise qu'un seul terme : un arbre unique combine mal beaucoup de signaux faibles, ce qui explique son retrait relatif dans les résultats.
+\end{itemize}
+
+\subsection{Forêt aléatoire (Random Forest)}
+La forêt aléatoire (Breiman, 2001) combine $B$ arbres entraînés chacun sur un échantillon bootstrap du jeu d'entraînement (tirage avec remise, ce qui retient environ 63\,\% d'individus distincts) et, à chaque n\oe ud, sur un sous-ensemble aléatoire de variables (\code{max_features}). La prédiction est le vote majoritaire des arbres. L'agrégation réduit la variance : si les arbres ont chacun une variance $\sigma^2$ et une corrélation moyenne $\rho$, la variance de leur moyenne vaut
+\begin{equation}\label{eq:varrf}
+\mathrm{Var}(\bar{f}_B) = \rho\,\sigma^2 + \frac{1-\rho}{B}\,\sigma^2
+\end{equation}
+Lorsque $B$ est grand, le second terme disparaît : seule compte la corrélation $\rho$ entre arbres, que le tirage aléatoire des variables sert précisément à diminuer. Les individus laissés de côté par chaque bootstrap (environ 37\,\%) fournissent une estimation interne de l'erreur dite \textit{out-of-bag}.
+\begin{itemize}
+\item \textbf{Hyperparamètres.} Nombre d'arbres, profondeur maximale, nombre de variables considérées par n\oe ud, taille minimale des feuilles.
+\item \textbf{Atouts.} Très robuste, peu sensible au surapprentissage, fournit des importances de variables, accepte les matrices creuses.
+\item \textbf{Limites.} Modèle volumineux (plusieurs dizaines à centaines d'arbres) et plus lent à entraîner et à interroger qu'un modèle linéaire ; sur du texte, où l'information est répartie sur de très nombreux termes faibles, il est en général moins bien adapté qu'un modèle linéaire.
+\end{itemize}
+
+\subsection{Naïve Bayes multinomial}
+Le classifieur de Bayes naïf applique le théorème de Bayes en supposant les variables \textbf{conditionnellement indépendantes} sachant la classe. Dans sa version multinomiale (McCallum et Nigam, 1998), un document $d$ est décrit par les effectifs $n_{w,d}$ de chaque mot $w$, et la classe prédite maximise la log-vraisemblance :
+\begin{equation}\label{eq:nb}
+\hat{c} = \arg\max_{c}\Bigl[\log P(c) + \sum_{w\in V} n_{w,d}\,\log P(w\mid c)\Bigr]
+\end{equation}
+Les probabilités $P(w \mid c)$ sont estimées sur l'entraînement avec un \textbf{lissage de Laplace} (ou de Lidstone) de paramètre $\alpha$, qui évite qu'un mot absent d'une classe ne reçoive une probabilité nulle et n'annule tout le produit :
+\begin{equation}\label{eq:laplace}
+P(w\mid c) = \frac{N_{w,c} + \alpha}{N_c + \alpha\lvert V\rvert}
+\end{equation}
+où $N_{w,c}$ est le poids total du mot $w$ dans les documents de la classe $c$, $N_c$ le poids total de la classe et $\lvert V\rvert$ la taille du vocabulaire. Les poids TF-IDF, bien que non entiers, jouent très bien le rôle d'effectifs dans cette formule.
+\begin{itemize}
+\item \textbf{Hyperparamètre.} Le paramètre de lissage $\alpha$ : proche de 0, le modèle colle aux données ; grand, il tire toutes les probabilités vers l'uniforme.
+\item \textbf{Atouts.} Extrêmement rapide, peu gourmand en données, bon point de départ pour la classification de texte.
+\item \textbf{Limites.} L'hypothèse d'indépendance est irréaliste (les mots d'un avis sont corrélés) et les probabilités produites sont mal calibrées. Le modèle exige aussi des \textbf{entrées positives} : la représentation qui lui est fournie doit être compatible avec cette contrainte, alors que les colonnes standardisées contiennent des valeurs négatives.
+\end{itemize}
+
+\subsection{SVM linéaire (Linear SVC)}
+Le séparateur à vaste marge (SVM, Cortes et Vapnik, 1995) cherche l'hyperplan $w\cdot x + b = 0$ qui sépare les deux classes avec la \textbf{marge} la plus grande, \ie{} la plus grande distance entre l'hyperplan et les points les plus proches (les \textit{vecteurs de support}, Figure~\ref{fig:svm}). La marge vaut $2/\lVert w\rVert$. Lorsque les classes ne sont pas parfaitement séparables, la version à marge souple autorise des erreurs mesurées par des variables d'écart $\xi_i$, pénalisées avec un poids $C$ (les étiquettes sont notées $y_i \in \{-1, +1\}$) :
+\begin{equation}\label{eq:svm}
+\min_{w,b,\xi}\ \frac{1}{2}\lVert w\rVert^2 + C\sum_{i=1}^{n}\xi_i \quad\text{avec}\quad y_i\,(w\cdot x_i + b) \geq 1 - \xi_i,\ \ \xi_i \geq 0
+\end{equation}
+
+\begin{figure}[!htbp]
+\centering
+\begin{tikzpicture}[x=0.95cm,y=0.9cm]
+\draw[ardoise!30,thin] (0,0) rectangle (8.8,7.4);
+\begin{scope}\clip (0,0) rectangle (8.8,7.4);
+\draw[navy,thick] (12.76,-3.66) -- (-5.25,12.19);
+\draw[navy,dashed] (11.93,-4.61) -- (-6.09,11.25);
+\draw[navy,dashed] (13.60,-2.71) -- (-4.42,13.14);
+\end{scope}
+\foreach \x/\y in {2.54/3.56, 3.91/1.69, 2.16/1.67, 3.16/2.14, 3.36/0.35, 4.30/2.10, 3.28/2.06, 2.06/2.66, 3.45/2.00, 2.32/2.89, 1.50/0.69, 2.95/1.53, 1.96/1.01, 0.78/2.24, 3.53/1.97}{\fill[rose] (\x,\y) circle (2.3pt);}
+\foreach \x/\y in {5.54/5.68, 7.22/5.00, 7.03/6.34, 6.16/4.49, 6.80/5.55, 7.66/4.02, 5.64/4.46, 4.41/5.43, 7.01/4.56, 7.99/6.12, 7.12/5.70, 7.50/3.97, 7.11/5.90, 4.37/5.65, 6.11/6.08}{\fill[azur] (\x,\y) circle (2.3pt);}
+\draw[black,thick] (2.54,3.56) circle (4.2pt);
+\draw[black,thick] (4.30,2.10) circle (4.2pt);
+\draw[black,thick] (5.64,4.46) circle (4.2pt);
+\draw[black,thick] (4.41,5.43) circle (4.2pt);
+\draw[black,thick] (4.37,5.65) circle (4.2pt);
+\fill[rose] (0.45,6.85) circle (2.3pt);\node[font=\sffamily\scriptsize,anchor=west] at (0.7,6.85) {classe 0};
+\fill[azur] (0.45,6.40) circle (2.3pt);\node[font=\sffamily\scriptsize,anchor=west] at (0.7,6.40) {classe 1};
+\draw[black,thick] (0.45,5.95) circle (4.2pt);\node[font=\sffamily\scriptsize,anchor=west] at (0.7,5.95) {vecteurs de support};
+\end{tikzpicture}
+\caption{Principe du SVM linéaire : hyperplan séparateur (trait plein), marges (pointillés) et vecteurs de support entourés (données synthétiques).}\label{fig:svm}
+\end{figure}
+
+Un grand $C$ punit sévèrement les erreurs (marge étroite, risque de surapprentissage) ; un petit $C$ tolère davantage d'erreurs au profit d'une marge large (modèle plus régularisé). La prédiction repose sur la fonction de décision $f(x) = w\cdot x + b$, dont le signe donne la classe et dont la valeur absolue mesure l'éloignement de l'hyperplan.
+
+L'implémentation \code{LinearSVC} de scikit-learn s'appuie sur la bibliothèque LIBLINEAR (Fan et al., 2008), conçue pour les problèmes linéaires de grande taille. Elle utilise par défaut une pénalité L2 et la perte \gl{hinge au carré} (\code{squared_hinge}) ; son coût croît à peu près linéairement avec le nombre de valeurs non nulles de la matrice.
+\begin{itemize}
+\item \textbf{Pourquoi il convient au texte} (Joachims, 1998). Les représentations TF-IDF vivent dans des espaces de très grande dimension, où les classes sont souvent quasi séparables par un hyperplan ; la plupart des termes sont faiblement mais réellement informatifs, et la matrice est creuse. Un modèle linéaire régularisé tire parti de tous ces signaux simultanément.
+\item \textbf{Noyaux non linéaires.} Les noyaux RBF ou polynomial (\code{SVC}) ont un coût au moins quadratique en nombre d'échantillons et apportent peu quand les données sont déjà quasi séparables : le noyau linéaire est le choix standard pour du texte.
+\item \textbf{Limite.} \code{LinearSVC} ne fournit pas de probabilités calibrées (pas de \code{predict_proba}) : on dispose d'un score de décision, qu'une étape de calibration (\code{CalibratedClassifierCV}) peut convertir en probabilités.
+\end{itemize}
+
+\section{Recherche des hyperparamètres avec GridSearchCV}
+La procédure décrite à la section~\ref{sec:cv} est appliquée à chaque modèle réglable : pour chaque combinaison de la grille, une validation croisée stratifiée sur l'entraînement calcule un score moyen ; la meilleure combinaison est retenue, puis le modèle est ré-entraîné sur tout l'entraînement. Le Tableau~\ref{tab:hyper} liste les hyperparamètres principaux de chaque algorithme, c'est-à-dire ceux sur lesquels porte la recherche, et leur effet.
+
+\begin{ltab}{B{0.20}L{0.32}L{0.48}}{Hyperparamètres principaux de chaque algorithme}{tab:hyper}{\hc{Algorithme}&\hc{Hyperparamètres principaux}&\hc{Effet sur le modèle}}
+K-NN & \code{n_neighbors}, \code{weights}, métrique de distance & $K$ petit : flexible et instable ; $K$ grand : lissé. Pondération par la distance : voisins proches favorisés\\
+Decision Tree & \code{max_depth}, \code{min_samples_leaf}, \code{criterion} & Profondeur et taille des feuilles contrôlent le surapprentissage ; critère Gini ou entropie\\
+Random Forest & \code{n_estimators}, \code{max_depth}, \code{max_features} & Plus d'arbres : variance réduite, coût accru ; \code{max_features} règle la décorrélation des arbres\\
+Multinomial NB & \code{alpha} & Intensité du lissage de Laplace\\
+Linear SVC & \code{C} & Compromis entre largeur de marge et erreurs tolérées\\
+\end{ltab}
+
+Les grilles exactes explorées et les valeurs optimales retenues (attribut \code{best_params_} de chaque recherche) sont consignées dans le notebook 03. Trois remarques de méthode complètent le protocole :
+\begin{itemize}
+\item \textbf{Validation stratifiée.} Avec 17,8\,\% de classe minoritaire, la stratification des plis garantit une estimation stable du score.
+\item \textbf{Coût.} Le temps de calcul est proportionnel à $\lvert\text{grille}\rvert \times K$ ; la forêt aléatoire, qui ajuste de nombreux arbres sur plus de dix mille colonnes, est en général le modèle le plus coûteux à régler, alors que le Naïve Bayes et le Linear SVC sont nettement plus rapides.
+\item \textbf{Étanchéité du test.} Le jeu de test n'intervient à aucun moment de la recherche (section~\ref{sec:cv}).
+\end{itemize}
+
+\section{Sélection du modèle final}\label{sec:select}
+Le \textbf{Linear SVC} est retenu parce qu'il obtient les meilleurs scores sur les trois métriques (chapitre~\ref{chap:resultats}), mais aussi pour des raisons pratiques : il est léger (un vecteur d'environ 13\,000 coefficients), rapide à interroger, bien adapté aux matrices creuses de grande dimension et sa régularisation limite le surapprentissage. Il est sérialisé avec joblib dans \code{models/best_model.pkl}, et le préprocesseur correspondant dans \code{models/preprocessor.pkl}. Le couple modèle-préprocesseur est \textbf{indissociable} : un modèle ne peut recevoir que des données transformées par le préprocesseur avec lequel il a été entraîné.
+
+\section{Approches d'ensemble complémentaires}\label{sec:ensemble}
+Une fois le Linear SVC retenu comme champion parmi les six approches du cahier des charges, le notebook \code{04_ensemble_learning.ipynb} explore si des méthodes d'ensemble plus coûteuses parviennent à le dépasser. Trois approches sont comparées : AdaBoost et XGBoost, qui construisent séquentiellement des arbres faibles, et un vote souple combinant plusieurs modèles de base déjà entraînés.
+
+\subsection{AdaBoost}
+AdaBoost (\textit{Adaptive Boosting}, Freund et Schapire, 1997) entraîne séquentiellement $M$ classifieurs faibles $h_m$ (par défaut des arbres de décision peu profonds), en augmentant à chaque itération le poids des observations mal classées par les modèles précédents. À l'itération $m$, l'erreur pondérée et le poids accordé au classifieur valent :
+\begin{equation}\label{eq:adaboost}
+\epsilon_m = \frac{\sum_{i} w_i\,\bone[h_m(x_i) \neq y_i]}{\sum_i w_i} \qquad\qquad \alpha_m = \ln\frac{1-\epsilon_m}{\epsilon_m}
+\end{equation}
+Les poids des observations mal classées sont ensuite multipliés par $e^{\alpha_m}$ puis renormalisés, avant l'itération suivante. La prédiction finale agrège les $M$ classifieurs par un vote pondéré par les $\alpha_m$.
+\begin{itemize}
+\item \textbf{Hyperparamètres.} Le nombre d'itérations (\code{n\_estimators}) et le taux d'apprentissage (\code{learning\_rate}), qui atténue la contribution de chaque classifieur faible.
+\item \textbf{Atouts.} Simple à régler ; peut améliorer un classifieur faible de façon significative sur des données tabulaires de dimension modérée.
+\item \textbf{Limites.} Sensible aux observations bruitées (un avis mal étiqueté voit son poids croître à chaque itération) ; séquentiel, donc non parallélisable.
+\end{itemize}
+Dans l'expérience exportée, les meilleurs hyperparamètres sont \code{n\_estimators=200}, \code{learning\_rate=1.0} et une profondeur de base égale à 2. Sur le test, AdaBoost obtient une accuracy de 0,9339, un F1 de classe 1 de 0,9593 et une ROC-AUC de 0,9743.
+
+\subsection{XGBoost}
+XGBoost (\textit{Extreme Gradient Boosting}, Chen et Guestrin, 2016) construit également les arbres de façon séquentielle, mais chaque nouvel arbre $f_t$ minimise directement une approximation du second ordre (développement de Taylor) de la fonction de perte, régularisée pour limiter la complexité des arbres :
+\begin{equation}\label{eq:xgboost}
+\mathcal{L}^{(t)} \approx \sum_{i=1}^{n}\Bigl[g_i\,f_t(x_i) + \tfrac{1}{2}h_i\,f_t(x_i)^2\Bigr] + \Omega(f_t) \qquad\qquad \Omega(f) = \gamma T + \tfrac{1}{2}\lambda\sum_{j=1}^{T} w_j^2
+\end{equation}
+où $g_i$ et $h_i$ sont le gradient et la dérivée seconde de la perte au point courant, $T$ le nombre de feuilles de l'arbre $f_t$ et $w_j$ le poids de sa feuille $j$ ; $\gamma$ et $\lambda$ pénalisent respectivement le nombre de feuilles et l'amplitude des poids.
+\begin{itemize}
+\item \textbf{Hyperparamètres.} Nombre d'arbres, profondeur maximale, taux d'apprentissage, et les coefficients de régularisation $\gamma$ et $\lambda$.
+\item \textbf{Atouts.} La régularisation explicite réduit le risque de surapprentissage par rapport à AdaBoost ; implémentation optimisée, tolérante aux matrices creuses.
+\item \textbf{Limites.} Davantage d'hyperparamètres à régler ; coût d'entraînement supérieur à un modèle linéaire sur une matrice de plus de dix mille colonnes.
+\end{itemize}
+Les meilleurs paramètres exportés sont \code{n\_estimators=100}, \code{max\_depth=3} et \code{learning\_rate=0.5}. XGBoost obtient une accuracy de 0,9339, un F1 de classe 1 de 0,9596 et une ROC-AUC de 0,9733.
+
+\subsection{Vote souple (Soft Voting)}
+Le \textit{Soft Voting Classifier} combine les probabilités prédites par plusieurs modèles de base déjà entraînés, en moyennant leurs scores plutôt qu'en ne retenant que la classe majoritaire (vote dur) :
+\begin{equation}\label{eq:softvoting}
+P(y=1 \mid x) = \frac{1}{M}\sum_{m=1}^{M} P_m(y=1 \mid x)
+\end{equation}
+Dans le dépôt, le vote souple combine les probabilités de deux modèles de base : Naïve Bayes multinomial et Random Forest. La pondération retenue est \code{weights=[1,3]}, qui accorde un poids trois fois plus élevé à la forêt aléatoire.
+\begin{itemize}
+\item \textbf{Atouts.} Combine les forces de modèles de nature différente (linéaire, arbres) ; souvent plus stable qu'un seul modèle.
+\item \textbf{Limites.} N'apporte un gain que si les modèles combinés commettent des erreurs peu corrélées ; coût d'inférence multiplié par le nombre de modèles du vote.
+\end{itemize}
+Le Soft Voting (NB + RF) atteint une accuracy de 0,9361, un F1 de classe 1 de 0,9615 et une ROC-AUC de 0,9737.
+
+\subsection{Comparaison au modèle champion}
+\begin{ltab}{B{0.24}C{0.18}C{0.18}C{0.18}L{0.17}}{Comparaison des méthodes d'ensemble au modèle champion (notebook 04)}{tab:ensemble}{\hc{Modèle}&\hc{Accuracy}&\hc{F1-score}&\hc{ROC-AUC}&\hc{Statut}}
+Linear SVC (champion, rappel) & 0,9378 & 0,9622 & 0,9775 & Référence (chapitre~\ref{chap:resultats})\\
+AdaBoost & 0,9339 & 0,9593 & 0,9743 & Meilleur rappel classe 0\\
+XGBoost & 0,9339 & 0,9596 & 0,9733 & Boosting régularisé\\
+Vote souple & 0,9361 & 0,9615 & 0,9737 & Vote NB + RF\\
+\end{ltab}
+
+\begin{calloutnote}{Lecture attendue si aucun ensemble ne dépasse le Linear SVC}
+Ce n'est pas nécessairement un résultat décevant : sur une matrice TF-IDF très creuse et de grande dimension (environ 13\,000 colonnes), la frontière de décision optimale est souvent quasi linéaire, ce qui favorise structurellement les modèles linéaires régularisés par rapport aux méthodes d'arbres (section~\ref{sec:algos}, limites du Random Forest). Un écart en faveur du Linear SVC confirme alors un choix de modèle déjà bien fondé plutôt que de le remettre en cause ; il doit être rapporté avec la même rigueur qu'un gain (comparaison à l'incertitude d'échantillonnage, section~\ref{sec:lecture}).
+\end{calloutnote}
+
+\section{Synthèse comparative des algorithmes}
+\begin{ltab}[\footnotesize]{B{0.16}L{0.21}L{0.22}L{0.24}C{0.09}}{Synthèse des neuf approches comparées (six approches initiales et trois méthodes d'ensemble)}{tab:synthese}{\hc{Algorithme}&\hc{Principe}&\hc{Atouts}&\hc{Limites}&\hc{Rang (F1)}}
+Linear SVC & Hyperplan de marge maximale & Adapté au texte creux ; léger ; régularisé & Pas de probabilités calibrées (sans calibration) & 1\\
+Random Forest & Vote de nombreux arbres décorrélés & Robuste ; importances de variables & Volumineux ; lent ; moins adapté au texte & 2\\
+Decision Tree & Découpages successifs de l'espace & Lisible ; insensible à l'échelle & Forte variance ; un terme par découpage & 3\\
+K-NN & Vote des $K$ plus proches voisins & Aucun entraînement ; simple & Dimension élevée ; prédiction coûteuse & 4\\
+Multinomial NB & Bayes avec indépendance des mots & Très rapide ; bon baseline texte & Indépendance irréaliste ; entrées positives & 5\\
+Zero-R & Toujours la classe majoritaire & Plancher de référence & Aucune information exploitée & 9\\
+AdaBoost & Arbres faibles pondérés séquentiellement & Bon rappel classe 0 & Sensible au bruit ; séquentiel & 4\\
+XGBoost & Boosting de gradient régularisé & Régularisation explicite & Nombreux hyperparamètres & 3\\
+Vote souple & Moyenne pondérée des probabilités NB et RF & Combine deux familles & Gain conditionné par la diversité des erreurs & 2\\
+\end{ltab}
+% ============================== CHAPITRE 8 ===================================
+
+Les prolongements expérimentaux consacrés à AdaBoost, XGBoost, Soft Voting et Gradient Boosting sont présentés séparément au chapitre~\ref{chap:ensemble}, afin de distinguer le protocole initial de classification et l'étude ensembliste ajoutée dans les notebooks ultérieurs.

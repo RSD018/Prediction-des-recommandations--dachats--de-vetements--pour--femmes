@@ -1111,7 +1111,7 @@ NEW_PAGES = [
     "📂 Prédiction par Lot",
     "🧠 Explorateur de Mots",
 ]
-NAV = PAGES[:6] + NEW_PAGES + [PAGES[6]]
+NAV = PAGES[:7] + NEW_PAGES + PAGES[8:] + [PAGES[7]]
 
 
 ticker_items = [
@@ -2280,10 +2280,6 @@ if page in NEW_PAGES:
     render_page(NEW_PAGES.index(page))
 
 
-st.markdown(
-    '<div class="site-foot"><span>✿</span> PRÉDICTION DES RECOMMANDATIONS D\'ACHATS · ÉCOLE MILITAIRE POLYTECHNIQUE <span>✿</span></div>',
-    unsafe_allow_html=True,
-)
 # ==============================================================================
 # PAGE : ANALYSE DES ERREURS - LINEAR SVC
 # ==============================================================================
@@ -2522,3 +2518,9 @@ if page == PAGES[9]:
             reco_tab_nlp()
         with reco_t3:
             reco_tab_reliability(reco_art)
+
+
+st.markdown(
+    '<div class="site-foot"><span>✿</span> PRÉDICTION DES RECOMMANDATIONS D\'ACHATS · ÉCOLE MILITAIRE POLYTECHNIQUE <span>✿</span></div>',
+    unsafe_allow_html=True,
+)

@@ -1,0 +1,55 @@
+\chapter{Application Streamlit}\label{chap:app}
+Le dépôt fournit une application web interactive dans \code{src/app.py}. Elle transforme les résultats des notebooks en une interface accessible sans devoir exécuter manuellement chaque cellule. Le code charge les artefacts sérialisés depuis le dossier \code{models/}, tandis que \code{src/ml\_utils.py} regroupe des fonctions réutilisées pour le prétraitement, l'évaluation, l'analyse NLP et le recommandeur.
+
+\section{Architecture et principes de fonctionnement}
+L'architecture sépare trois responsabilités :
+\begin{itemize}
+\item \textbf{Interface} : \code{src/app.py} organise les pages, formulaires, filtres et visualisations Streamlit.
+\item \textbf{Fonctions métier et ML} : \code{src/ml\_utils.py} centralise des traitements partagés, notamment la préparation des données, les métriques, l'extraction d'informations textuelles et les calculs du recommandeur.
+\item \textbf{Artefacts} : \code{models/} contient les modèles et préprocesseurs sérialisés ; \code{reports/} et \code{docs/figures/} contiennent des résultats et figures réutilisés pour les tableaux de bord.
+\end{itemize}
+Le chargement des modèles est mis en cache avec \code{@st.cache\_resource}, ce qui évite de recharger les mêmes objets à chaque interaction. Les chemins sont construits à partir de l'emplacement du fichier Python afin que l'application retrouve le dossier \code{models/} à la racine du dépôt.
+
+\section{Les seize pages de l'application}\label{sec:nouveaux-onglets}
+La version du dépôt fournie avec le projet comporte seize pages principales. Certaines pages contiennent à leur tour des onglets secondaires ; il ne faut donc pas confondre le nombre de pages principales avec le nombre de vues internes.
+
+\begin{ltab}[\footnotesize]{B{0.28}L{0.72}}{Pages principales de l'application Streamlit}{tab:pages-streamlit}{\hc{Page}&\hc{Fonctionnalité}}
+Accueil & Présente le sujet, les objectifs et les principaux résultats du projet.\\
+Prédiction en Direct & Reçoit les informations d'un avis et applique le modèle Linear SVC et son préprocesseur pour produire une prédiction.\\
+Performance des Modèles & Compare les algorithmes et regroupe les analyses interactives : représentations textuelles, réglages, ablations et importance des variables.\\
+Statistiques du Dataset & Présente les distributions et indicateurs descriptifs du jeu de données avec des filtres interactifs.\\
+Découvertes Clés & Résume les principaux constats obtenus pendant l'exploration et la modélisation.\\
+Tests d'hypothèses & Présente les tests statistiques, leurs p-values, tailles d'effet et décisions.\\
+Ensemble Learning & Compare AdaBoost, XGBoost, Soft Voting et les références, avec métriques et visualisations.\\
+Dashboard Interactif & Tableau de bord interactif sur les données et les résultats.\\
+ROC \& Confusion & Courbes ROC et matrices de confusion interactives.\\
+Analyse d'un Avis & Explique une prédiction par les mots de l'avis.\\
+Comparaison des Modèles & Met côte à côte les métriques des modèles.\\
+Prédiction par Lot & Applique le modèle à plusieurs avis.\\
+Explorateur de Mots & Explore les mots associés aux prédictions.\\
+À propos & Documente l'environnement, les bibliothèques et le contexte académique.\\
+Analyse des erreurs & Examine les erreurs du Linear SVC et leurs répartitions.\\
+Recommandation Hybride & Propose le prototype de recommandation, l'analyse NLP des avis et l'évaluation de la fiabilité du score.\\
+\end{ltab}
+
+\section{Chaîne de prédiction en direct}
+La page de prédiction collecte les champs attendus par le modèle (métadonnées produit et texte de l'avis), les assemble dans une structure de données compatible avec le préprocesseur, puis applique les transformations apprises pendant l'entraînement. Le modèle sérialisé \code{models/best\_model.pkl} calcule ensuite la classe prédite. Le préprocesseur sauvegardé est chargé séparément depuis \code{models/preprocessor.pkl}. Cette séparation évite de réapprendre les transformations au moment de l'inférence et garantit que les colonnes et l'encodage restent cohérents avec l'entraînement.
+
+\section{Tableaux de bord et analyses intégrées}
+La page \gl{Performance des Modèles} contient des vues secondaires pour comparer les modèles, examiner les seuils, consulter le Gradient Boosting, comparer les représentations textuelles, visualiser les ablations et interpréter les variables. La page \gl{Ensemble Learning} fournit des vues comparatives des métriques, matrices de confusion, courbes ROC/précision-rappel, erreurs et variables importantes. La page \gl{Statistiques du Dataset} propose des filtres et des résumés interactifs. Ces tableaux de bord réutilisent les résultats exportés dans \code{reports/} et \code{models/} plutôt que de réentraîner tous les modèles à chaque ouverture.
+
+\section{Page de recommandation hybride}
+La page \gl{Recommandation Hybride} rassemble trois usages : les suggestions à partir d'un profil, l'analyse NLP d'un avis (sentiment et taille) et l'examen de la fiabilité du score. Elle s'appuie sur les artefacts \code{models/nlp\_hybrid\_pipeline.pkl} et \code{models/hybrid\_reco.pkl}. Le principe et les limites du recommandeur sont détaillés au chapitre~\ref{chap:nlp-hybride}.
+
+\section{Exécution locale}
+Depuis la racine du dépôt, après installation des dépendances et génération ou récupération des artefacts nécessaires, l'application se lance avec :
+\begin{codebox}
+\begin{Verbatim}[fontsize=\fontsize{8}{9.5}\selectfont]
+pip install -r requirements.txt
+streamlit run src/app.py
+\end{Verbatim}
+\end{codebox}
+Le dépôt inclut également des tests automatisés dans \code{tests/}. Ils couvrent le rendu des pages, les formulaires de prédiction, les filtres du tableau de bord, les artefacts ensemblistes, les données, les fonctions ML et les métriques. La présence de ces tests améliore la vérifiabilité du code ; leur exécution dans un environnement donné reste nécessaire avant de déclarer une version validée.
+
+\section{Bilan}
+L'application constitue la couche de démonstration et de consultation du projet. Elle expose seize pages principales et plusieurs vues secondaires, sans confondre la prédiction supervisée d'un avis avec le prototype distinct de recommandation d'articles. Cette distinction est importante : les deux fonctionnalités utilisent des signaux proches, mais ne répondent pas à la même question.

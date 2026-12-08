@@ -12,7 +12,7 @@ Projet de **Data Mining / Machine Learning classique (sans Deep Learning)** visa
 
 Le pipeline complet — nettoyage, prétraitement, entraînement, évaluation, analyse des erreurs — aboutit à une **application web interactive (Streamlit)** permettant de tester le modèle en direct.
 
-📄 Le rapport détaillé du mini-projet est disponible dans [`docs/nv-rapport.pdf`](docs/nv-rapport.pdf).
+📄 Le rapport détaillé du mini-projet est disponible dans [`docs/rapport_data_mining_actualise.pdf`](docs/rapport_data_mining_actualise.pdf).
 
 **Résultats clés (jeu de test de 4 693 avis, seuil de décision 0.5)**
 
@@ -57,8 +57,8 @@ Prediction-des-recommandations--dachats--de-vetements--pour--femmes/
 │       └── reviews_clean.csv            # Dataset nettoyé (notebook 01)
 │
 ├── docs/
-│   ├── main.tex                         # Source LaTeX du rapport
-│   └── nv-rapport.pdf                   # Rapport écrit du mini-projet
+│   ├── rapport/                         # Sources LaTeX du rapport
+│   └── rapport_data_mining_actualise.pdf # Rapport écrit du mini-projet
 │
 ├── models/                              # Modèles entraînés et résultats utilisés par l'application
 │
@@ -227,7 +227,7 @@ Sorties : `models/nlp_hybrid_pipeline.pkl`, `models/hybrid_reco.pkl`, `reports/n
 
 ## 🖥️ Application Streamlit
 
-Fichier : `src/app.py`. Interface interactive avec **10 pages** :
+Fichier : `src/app.py`. Interface interactive avec **16 pages** (dont celles décrites dans [`docs/NOUVELLES_PAGES.md`](docs/NOUVELLES_PAGES.md)) :
 
 | Onglet | Contenu |
 |---|---|

@@ -1,0 +1,145 @@
+\chapter{Exploration, tests statistiques et nettoyage}\label{chap:eda}
+Ce chapitre décrit le travail du notebook \code{01_eda_and_cleaning.ipynb}. L'analyse exploratoire (EDA, \textit{Exploratory Data Analysis}) répond à une question simple : \textbf{que contiennent réellement les données, et sont-elles prêtes pour la modélisation ?} Elle précède toujours le choix des modèles, car elle détermine les tests applicables, le traitement des valeurs manquantes et les risques à surveiller.
+
+\section{Démarche du notebook 01}
+Le notebook enchaîne huit étapes, de la compréhension à la sauvegarde du jeu nettoyé :
+\begin{enumerate}
+\item exploration structurelle et typage des variables (quantitatives, catégorielles, textuelles, cible) ;
+\item analyse des valeurs manquantes et des doublons ;
+\item statistiques descriptives et distributions (histogrammes, courbes de densité KDE) ;
+\item détection des valeurs atypiques par la règle de Tukey (IQR) ;
+\item analyse de la variable cible et de son déséquilibre ;
+\item matrice de corrélation de Pearson ;
+\item quatre tests statistiques : Mann-Whitney U, $\chi^2$ d'indépendance, Shapiro-Wilk et Kruskal-Wallis ;
+\item nettoyage et sauvegarde dans \code{data/processed/reviews_clean.csv}.
+\end{enumerate}
+
+\section{Typage des variables et conséquences}
+Identifier correctement le \textbf{type statistique} de chaque variable est la première décision de l'analyse, car elle conditionne les résumés numériques, les graphiques, les tests et l'encodage (Tableau~\ref{tab:typage}).
+
+\begin{ltab}[\footnotesize]{B{0.17}L{0.17}L{0.21}L{0.20}L{0.25}}{Type statistique des variables et conséquences pour l'analyse}{tab:typage}{\hc{Type}&\hc{Variables}&\hc{Résumés pertinents}&\hc{Visualisation}&\hc{Encodage dans le pipeline}}
+Quantitative discrète & Age, Positive Feedback Count & Moyenne, médiane, écart-type, quartiles & Histogramme, KDE, boîte & Imputation (médiane) + standardisation\\
+Ordinale & Rating (1 à 5) & Médiane, mode, effectifs par niveau & Diagramme en barres & Traitée comme numérique (standardisée)\\
+Nominale & Division, Department, Class & Effectifs, mode & Diagramme en barres & Imputation (plus fréquent) + one-hot\\
+Textuelle & Title, Review Text & Longueur, termes fréquents & Nuage ou barres de termes & TF-IDF\\
+Binaire (cible) & Recommended IND & Proportion de chaque classe & Diagramme en barres & Aucun (cible $y$)\\
+Identifiant & Clothing ID & Nombre de valeurs distinctes & --- & Supprimé\\
+\end{ltab}
+
+Traiter la note comme une variable numérique est un choix usuel, mais il suppose que les écarts entre niveaux successifs sont comparables (passer de 1 à 2 vaut passer de 4 à 5). C'est pourquoi les tests portant sur cette variable doivent être des tests de rangs (section~\ref{sec:mw-test}).
+
+\section{Qualité des données : valeurs manquantes et doublons}
+\subsection{Valeurs manquantes}
+On distingue trois mécanismes. Une donnée est manquante \textbf{complètement au hasard} (MCAR) lorsque son absence ne dépend d'aucune variable ; \textbf{au hasard} (MAR) lorsqu'elle dépend d'autres variables observées ; \textbf{non au hasard} (MNAR) lorsqu'elle dépend de la valeur manquante elle-même. Dans ce jeu de données, l'absence de titre ou de texte résulte plutôt d'un champ facultatif laissé vide : c'est une information sur le comportement de la cliente, à ne pas effacer. Le Tableau~\ref{tab:strategies} compare les stratégies possibles.
+
+\begin{ltab}{B{0.28}L{0.36}L{0.36}}{Stratégies de traitement des valeurs manquantes}{tab:strategies}{\hc{Stratégie}&\hc{Quand l'utiliser}&\hc{Inconvénient}}
+Supprimer les lignes & Très peu de lignes concernées, absence aléatoire & Perte d'information ; biais si l'absence est informative\\
+Imputer par la médiane ou le mode & Variables numériques ou catégorielles à faible taux de manquants & Réduit la variance ; statistique à apprendre sur l'entraînement seul\\
+Créer une modalité \gl{Unknown} & Variables catégorielles dont l'absence est informative & Ajoute une modalité\\
+Remplacer par un texte vide & Champs textuels facultatifs & L'avis est conservé mais sans contenu textuel\\
+\end{ltab}
+
+Le projet combine deux niveaux de traitement. Dans le notebook 01, les chaînes vides sont converties en modalité \gl{Unknown} et les valeurs textuelles et catégorielles manquantes sont traitées. Dans le notebook 02, un \code{SimpleImputer} (médiane pour les variables numériques, valeur la plus fréquente pour les variables catégorielles) sécurise le traitement de toute valeur manquante restante, avec des statistiques apprises sur le jeu d'entraînement uniquement (chapitre~\ref{chap:prep}).
+
+\subsection{Doublons}
+Un doublon est une ligne strictement identique à une autre. Les doublons gonflent artificiellement certains effectifs et, surtout, peuvent se retrouver à la fois dans l'entraînement et dans le test, ce qui constitue une fuite de données (section~\ref{sec:leakage}). Le nettoyage supprime donc les doublons exacts \textit{avant} tout découpage.
+
+\section{Statistiques descriptives et distributions}
+Pour chaque variable numérique, le notebook calcule les résumés de tendance centrale (moyenne, médiane) et de dispersion (écart-type, quartiles, étendue). La \textbf{médiane} est préférée à la moyenne lorsque la distribution est asymétrique, car elle n'est pas tirée par les valeurs extrêmes. Les distributions sont visualisées par des histogrammes et par des courbes de densité estimées par noyau (KDE), qui lissent l'histogramme :
+\begin{equation}\label{eq:kde}
+\hat{f}_h(x) = \frac{1}{n h}\sum_{i=1}^{n} K\!\left(\frac{x - x_i}{h}\right)
+\end{equation}
+où $K$ est un noyau (en général gaussien) et $h$ la largeur de bande qui contrôle le lissage : trop petite, la courbe épouse le bruit ; trop grande, elle masque les modes. Trois lectures sont systématiques : la \textit{forme} (symétrie, asymétrie, plusieurs modes), l'\textit{étendue} (valeurs extrêmes plausibles ?) et la \textit{discrétisation} (variables entières à peu de niveaux).
+\begin{itemize}
+\item \textbf{Age} : variable entière dont les valeurs observées vont de 18 à 99 ans ; les âges très élevés sont les candidats naturels à un examen de plausibilité.
+\item \textbf{Positive Feedback Count} : compteur dont les valeurs vont de 0 à 122. Un compteur de ce type est typiquement très asymétrique à droite : la plupart des avis reçoivent peu ou pas de retours, quelques-uns en reçoivent beaucoup.
+\item \textbf{Rating} : variable discrète à cinq niveaux. Les notes élevées dominent (dans les analyses publiées sur ce jeu, la note maximale représente plus de la moitié des avis), ce qui est cohérent avec les 82,2\,\% de recommandations.
+\end{itemize}
+
+\section{Valeurs atypiques (règle de Tukey)}
+La règle de Tukey (section~\ref{sec:tukey}) signale les observations situées hors de l'intervalle $[Q_1 - 1{,}5\,\mathrm{IQR}\ ;\ Q_3 + 1{,}5\,\mathrm{IQR}]$. Son application mécanique appelle des précautions :
+\begin{itemize}
+\item \textbf{Pour une variable à quelques niveaux comme la note}, la règle peut produire des résultats trompeurs. Les analyses publiées indiquent qu'environ 78\,\% des avis ont 4 ou 5 et qu'environ 10\,\% ont 1 ou 2 : les quartiles valent donc 4 et 5, l'IQR vaut 1 et la limite basse est $4 - 1{,}5 = 2{,}5$. Les notes 1 et 2 seraient ainsi qualifiées d'\gl{atypiques}, alors qu'il s'agit d'avis parfaitement légitimes, et précisément des plus liés aux non-recommandations.
+\item \textbf{Pour un compteur asymétrique comme Positive Feedback Count}, les valeurs élevées sont atypiques par construction, mais correspondent à des avis réellement très populaires.
+\end{itemize}
+Le nettoyage décrit à la section~\ref{sec:nettoyage} ne comporte pas de suppression d'observations au titre des valeurs atypiques. Ce choix est cohérent : les valeurs signalées sont plausibles, la médiane et les quartiles utilisés par le pipeline sont peu sensibles aux extrêmes, et supprimer les notes basses retirerait justement l'information la plus utile pour repérer les non-recommandations.
+
+\section{Analyse de la cible et corrélations}
+La répartition de \code{Recommended IND} (82,2\,\% / 17,8\,\%, section~\ref{sec:cible}) est analysée en premier : elle fixe le plancher de performance du baseline Zero-R et impose le découpage stratifié. Le notebook calcule ensuite la \textbf{matrice de corrélation de Pearson} entre variables numériques (section~\ref{sec:pearson}). Les repères usuels, proposés par Cohen, qualifient une corrélation de faible autour de 0,1, de modérée autour de 0,3 et de forte à partir de 0,5 en valeur absolue. La matrice sert à repérer d'éventuelles variables redondantes et les variables les plus liées à la cible. Comme l'âge, le nombre de retours positifs et la note ne sont pas des variables continues à distribution normale, ces coefficients restent des indicateurs descriptifs ; l'inférence est confiée aux tests de rangs et du $\chi^2$ ci-dessous.
+
+\section{Tests statistiques et justification de leur choix}
+Le cahier des charges exige au moins deux tests statistiques scientifiquement appropriés et explicitement justifiés. Le projet en réalise quatre, qui couvrent quatre grandes familles de situations : une variable ordinale contre une cible binaire, deux variables qualitatives, un test de normalité, et la comparaison d'une variable quantitative entre plusieurs groupes. Les quatre tests sont exécutés avec la bibliothèque SciPy (\code{scipy.stats}) au seuil $\alpha = 0{,}05$.
+
+\subsection{Test de Mann-Whitney U : Rating $\times$ Recommended IND}\label{sec:mw-test}
+\begin{itemize}
+\item \textbf{Question.} Les clientes qui recommandent un article donnent-elles des notes différentes de celles qui ne le recommandent pas ?
+\item \textbf{Hypothèses.} $H_0$ : la distribution de Rating est la même dans les deux groupes (avis recommandés / non recommandés). $H_1$ : l'un des groupes tend à donner des notes plus élevées.
+\item \textbf{Pourquoi ce test.} (1) Rating est une variable \textit{ordinale} à cinq niveaux : la moyenne et la variance n'ont pas de sens strict, ce qui exclut le test $t$ de Student. (2) Sa distribution est très asymétrique, bornée à 5 (effet plafond) : l'hypothèse de normalité est manifestement fausse. (3) Il y a exactement deux groupes \textit{indépendants} (chaque avis appartient à un seul groupe). (4) Avec plus de vingt mille observations, l'approximation normale du test est excellente, et la correction pour les très nombreux ex æquo (cinq valeurs seulement) est prévue.
+\item \textbf{Règle de décision.} On rejette $H_0$ si $p < 0{,}05$. La taille d'effet est la probabilité de supériorité $U_1/(n_1 n_2)$ (section~\ref{sec:mannwhitney}) : plus elle s'éloigne de 0,5, plus la note discrimine les groupes.
+\item \textbf{Lien avec la modélisation.} Rating fait partie des variables explicatives ; le test mesure donc aussi le pouvoir prédictif attendu de cette variable, et rappelle qu'une partie de la performance des modèles provient d'une variable fortement liée à la cible (section~\ref{sec:ref-ext}).
+\end{itemize}
+
+\subsection{Test du \texorpdfstring{$\chi^2$}{khi-deux} d'indépendance : Department Name $\times$ Recommended IND}
+\begin{itemize}
+\item \textbf{Question.} La probabilité de recommander dépend-elle du département du produit (robes, hauts, bas, vestes, lingerie, tendance) ?
+\item \textbf{Hypothèses.} $H_0$ : Department Name et Recommended IND sont indépendantes. $H_1$ : elles sont associées.
+\item \textbf{Pourquoi ce test.} (1) Les deux variables sont qualitatives (nominale à 6 modalités, binaire) : le tableau de contingence $6 \times 2$ est l'outil naturel, alors qu'une corrélation de Pearson n'aurait aucun sens pour une variable nominale. (2) Les effectifs (plus de 23\,000 avis) rendent la condition \gl{effectifs attendus $\geq 5$} vérifiable et très probablement satisfaite, ce qui rend le test exact de Fisher inutile. (3) Les observations sont indépendantes (un avis par ligne).
+\item \textbf{Règle de décision.} Le nombre de degrés de liberté est $(6 - 1)(2 - 1) = 5$ (6 si la modalité \gl{Unknown} est conservée). On rejette $H_0$ si $p < 0{,}05$ ; la force de l'association se lit sur le V de Cramér.
+\item \textbf{Précaution.} Un résultat significatif établit une association, non une causalité, et n'indique pas quels départements s'écartent de l'indépendance : les résidus standardisés permettent de les repérer.
+\end{itemize}
+
+\subsection{Test de normalité de Shapiro-Wilk}\label{sec:shapiro}
+\begin{itemize}
+\item \textbf{Question.} L'âge des clientes suit-il une distribution normale à l'intérieur de chaque département ? La réponse conditionne le choix du test de comparaison de groupes qui suit (section~\ref{sec:kw}).
+\item \textbf{Hypothèses.} $H_0$ : la variable (Age, au sein d'un département donné) suit une loi normale. $H_1$ : elle ne suit pas une loi normale.
+\item \textbf{Pourquoi ce test.} Le test de Shapiro-Wilk (Shapiro et Wilk, 1965) est la référence pour tester la normalité d'un échantillon : il reste puissant pour des échantillons de petite ou moyenne taille, là où le test de Kolmogorov-Smirnov est surtout sensible aux écarts dans les queues de distribution.
+\item \textbf{Règle de décision.} On rejette $H_0$ si $p < 0{,}05$, calculé avec \code{scipy.stats.shapiro}.
+\item \textbf{Précaution méthodologique.} Avec plusieurs milliers d'avis par département, le test devient extrêmement puissant et rejette presque systématiquement $H_0$, y compris pour des écarts à la normalité sans conséquence pratique. La conclusion s'appuie donc aussi sur une inspection visuelle de la distribution de l'âge (histogramme, \textit{QQ-plot}), et pas sur la seule $p$-value.
+\item \textbf{Lien avec la suite.} Un rejet de $H_0$ dans la totalité ou la majorité des départements justifie le recours à un test non paramétrique plutôt qu'à une ANOVA pour la comparaison de la section suivante.
+\end{itemize}
+Le tableau exporté des tests complémentaires rapporte les tests de Shapiro-Wilk sur l'âge ($W=0{,}9753$, $p=1{,}44\times10^{-28}$) et sur la note ($W=0{,}7353$, $p=5{,}32\times10^{-67}$). Les deux distributions s'écartent donc significativement de la normalité. Le dépôt ne fournit pas de résultats Shapiro-Wilk séparés par département ; aucune valeur par sous-groupe n'est ajoutée.
+
+\subsection{Test de Kruskal-Wallis : Age \texorpdfstring{$\times$}{x} Department Name}\label{sec:kw}
+\begin{itemize}
+\item \textbf{Question.} L'âge moyen des clientes diffère-t-il selon le département du produit évalué (Bottoms, Dresses, Intimate, Jackets, Tops, Trend) ?
+\item \textbf{Hypothèses.} $H_0$ : les six départements proviennent d'une même distribution d'âge (aucune différence de position entre groupes). $H_1$ : au moins un département se distingue des autres.
+\item \textbf{Pourquoi ce test plutôt qu'une ANOVA.} L'ANOVA à un facteur suppose la normalité de l'âge dans chaque groupe et l'homogénéité des variances (vérifiable par un test de Levene). Le test de Shapiro-Wilk (section~\ref{sec:shapiro}) rejetant la normalité, le test de Kruskal-Wallis (Kruskal et Wallis, 1952) — l'extension du principe de Mann-Whitney à plus de deux groupes, fondée sur les rangs plutôt que sur les valeurs brutes — est le choix méthodologiquement justifié.
+\item \textbf{Règle de décision.} La statistique $H$ suit approximativement une loi du $\chi^2$ à $k - 1 = 5$ degrés de liberté ($k = 6$ départements, \code{scipy.stats.kruskal}). On rejette $H_0$ si $p < 0{,}05$.
+\item \textbf{Approfondissement possible.} En cas de rejet, un test post-hoc de Dunn (avec correction de Bonferroni pour les comparaisons multiples, package \code{scikit-posthocs}) identifie les paires de départements qui diffèrent significativement entre elles.
+\end{itemize}
+Le test de Kruskal-Wallis exporté compare les notes selon le département : $H=79{,}12$, $p=1{,}28\times10^{-15}$ et $\epsilon^2=0{,}0032$. L'hypothèse d'égalité des distributions est rejetée au seuil de 5\,\%, mais la taille d'effet est très faible. Aucun test post-hoc de Dunn n'est exporté dans l'archive ; il n'est donc pas possible d'identifier ici les paires de départements responsables de l'écart.
+
+\subsection{Synthèse des quatre tests}
+\begin{ltab}[\footnotesize]{B{0.15}L{0.26}L{0.33}L{0.26}}{Comparaison des quatre tests statistiques du projet}{tab:quatretests}{\hc{Test}&\hc{Variables comparées}&\hc{Hypothèse nulle $H_0$}&\hc{Taille d'effet}}
+Mann-Whitney U & Rating (ordinale) $\times$ Recommended IND (binaire) & Mêmes distributions de notes dans les deux groupes & Probabilité de supériorité $U_1/(n_1 n_2)$\\
+$\chi^2$ d'indépendance & Department Name (nominale, 6 modalités) $\times$ Recommended IND (binaire) & Indépendance des deux variables & V de Cramér\\
+Shapiro-Wilk & Age (quantitative), par modalité de Department Name & La variable suit une loi normale & Test préalable, non une mesure d'association\\
+Kruskal-Wallis & Age (quantitative) $\times$ Department Name (6 groupes) & Même distribution d'âge dans les six départements & Epsilon-carré (fondé sur les rangs)\\
+\end{ltab}
+
+Ces quatre tests couvrent les familles de situations les plus courantes d'un projet de Data Mining : comparaison de deux groupes (Mann-Whitney), association entre variables qualitatives ($\chi^2$), vérification d'une hypothèse de distribution (Shapiro-Wilk) et comparaison de plusieurs groupes (Kruskal-Wallis), ce dernier étant lui-même justifié par le résultat du premier. Leurs sorties détaillées (statistiques, p-valeurs) sont affichées par le notebook 01. Avec quatre tests, le risque cumulé d'erreur de type I augmente ; une correction de Bonferroni (seuil de 0,0125 par test) ou de Benjamini-Hochberg serait la prochaine étape rigoureuse si le nombre de tests venait encore à croître.
+
+\begin{calloutpink}{Significatif n'est pas synonyme d'important}
+Avec plus de vingt mille avis, presque n'importe quel écart devient statistiquement significatif. La lecture correcte associe toujours la p-valeur à une taille d'effet et à la plausibilité métier : c'est la force du lien, pas seulement son existence, qui justifie l'usage d'une variable dans le modèle.
+\end{calloutpink}
+
+\section{Procédure de nettoyage}\label{sec:nettoyage}
+Le nettoyage applique les opérations suivantes, dans cet ordre :
+\begin{enumerate}
+\item \textbf{Suppression des doublons exacts}, pour éviter qu'un même avis figure à la fois dans l'entraînement et dans le test ;
+\item \textbf{Suppression des espaces superflus} en début et en fin de chaîne : sans cela, \gl{Tops} et \gl{Tops} suivi d'un espace seraient comptés comme deux modalités distinctes ;
+\item \textbf{Remplacement des chaînes vides par \gl{Unknown}}, ce qui uniformise la représentation de l'absence d'information (valeur manquante, chaîne vide et chaîne d'espaces sont des écritures différentes d'une même absence) ;
+\item \textbf{Traitement des valeurs textuelles et catégorielles manquantes} ;
+\item \textbf{Suppression des lignes dont la cible est manquante}, puisqu'elles ne peuvent servir ni à l'apprentissage ni à l'évaluation ;
+\item \textbf{Sauvegarde} du résultat dans \code{data/processed/reviews_clean.csv}.
+\end{enumerate}
+Comme les doublons sont très rares (section~\ref{sec:qualite}) et que la cible est complète, le jeu nettoyé compte pratiquement autant de lignes que le jeu brut ; le décompte exact est affiché par le notebook. Le jeu brut \code{reviews.csv} n'est jamais modifié : le nettoyage produit un nouveau fichier, ce qui préserve la traçabilité.
+
+\section{Bilan du chapitre}
+\begin{itemize}
+\item Le jeu est de bonne qualité : la cible est complète, les valeurs manquantes se concentrent sur deux champs textuels facultatifs et les doublons sont très rares.
+\item Les valeurs atypiques sont examinées mais conservées, car elles sont plausibles et informatives.
+\item Quatre tests complémentaires (Mann-Whitney U, $\chi^2$, Shapiro-Wilk et Kruskal-Wallis) sont choisis en fonction de la nature des variables et justifiés explicitement, le choix de Kruskal-Wallis découlant lui-même du résultat de Shapiro-Wilk.
+\item Le jeu nettoyé est prêt pour le prétraitement, qui fait l'objet du chapitre suivant.
+\end{itemize}
+% ============================== CHAPITRE 6 ===================================

@@ -1,0 +1,42 @@
+\chapter{Dérivation des métriques reconstituées}\label{app:derivation}
+Cette annexe démontre les formules de la section~\ref{sec:recon}. Toutes les grandeurs $\VP$, $\FP$, $\FN$ et $\VN$ sont exprimées en fraction du jeu de test (leur somme vaut 1). On note $A$ l'accuracy, $F_1$ le F1-score de la classe 1 et $p$ la proportion de la classe 1 dans le jeu de test.
+
+\section{Hypothèses et relations de départ}
+\begin{itemize}
+\item La classe positive est la classe 1, de proportion $p = \VP + \FN$ ; la classe 0 a pour proportion $1 - p = \VN + \FP$.
+\item L'accuracy est la part des prédictions correctes : $A = \VP + \VN$, donc \textbf{le taux d'erreur vaut $\FP + \FN = 1 - A$}.
+\item Le F1-score de la classe 1 vaut $F_1 = 2\VP / (2\VP + \FP + \FN)$.
+\end{itemize}
+
+\section{Démonstration}
+\textbf{Étape 1.} Réécrivons la définition du $F_1$ pour isoler $\FP + \FN$ :
+\begin{equation}\label{eq:b1}
+F_1 = \frac{2\VP}{2\VP + \FP + \FN} \;\Rightarrow\; \FP + \FN = \frac{2\VP\,(1 - F_1)}{F_1}
+\end{equation}
+\textbf{Étape 2.} Or $\FP + \FN = 1 - A$. En égalant les deux expressions, on isole $\VP$ :
+\begin{equation}\label{eq:b2}
+1 - A = \frac{2\VP\,(1 - F_1)}{F_1} \;\Rightarrow\; \VP = \frac{F_1\,(1 - A)}{2\,(1 - F_1)}
+\end{equation}
+\textbf{Étape 3.} Les autres effectifs s'en déduisent par les relations de départ :
+\begin{equation}\label{eq:b3}
+\FN = p - \VP \qquad \FP = (1 - A) - \FN = \VP - (A - 1 + p) \qquad \VN = 1 - p - \FP
+\end{equation}
+\textbf{Vérification sur le baseline Zero-R.} Il prédit toujours la classe 1, donc $A = p$ et $F_1 = 2p/(1 + p)$, d'où $1 - F_1 = (1 - p)/(1 + p)$. La formule donne $\VP = [2p/(1 + p)]\,(1 - p) / [2(1 - p)/(1 + p)] = p$, puis $\FN = 0$ et $\FP = 1 - p$ : c'est bien le comportement attendu (aucun avis non recommandé détecté).
+
+\section{Application numérique au Linear SVC}
+\begin{ltab}{B{0.26}L{0.54}C{0.20}}{Reconstitution détaillée de la matrice de confusion du Linear SVC}{tab:reconsvc}{\hc{Grandeur}&\hc{Calcul}&\hc{Valeur}}
+VP & $0{,}9622 \times (1 - 0{,}9378) / [2 \times (1 - 0{,}9622)]$ & 0,7917\\
+FN & $p - \mathit{VP} = 0{,}8223 - 0{,}7917$ & 0,0306\\
+FP & $\mathit{VP} - (A - 1 + p) = 0{,}7917 - (0{,}9378 - 1 + 0{,}8223)$ & 0,0316\\
+VN & $1 - p - \mathit{FP} = 1 - 0{,}8223 - 0{,}0316$ & 0,1461\\
+Précision (cl. 1) & $\mathit{VP} / (\mathit{VP} + \mathit{FP})$ & 0,9617\\
+Rappel (cl. 1) & $\mathit{VP} / p$ & 0,9627\\
+Spécificité (rappel cl. 0) & $\mathit{VN} / (1 - p)$ & 0,8224\\
+\end{ltab}
+
+\section{Incertitude due à l'arrondi}
+Les métriques du README sont arrondies à $10^{-4}$, donc connues à $\pm\,5 \times 10^{-5}$. La propagation de cette incertitude à $\VP$ passe par les dérivées partielles :
+\begin{equation}\label{eq:b4}
+\frac{\partial \VP}{\partial F_1} = \frac{1 - A}{2\,(1 - F_1)^2} \qquad\qquad \frac{\partial \VP}{\partial A} = -\frac{F_1}{2\,(1 - F_1)}
+\end{equation}
+Pour le Linear SVC, ces dérivées valent 21,8 et $-12{,}7$ : l'erreur maximale sur $\VP$ est donc de $(21{,}8 + 12{,}7) \times 5 \times 10^{-5} \approx 1{,}7 \times 10^{-3}$ (soit 0,17 point de pourcentage). L'erreur sur $\FP$ est du même ordre. Rapportée à la proportion de la classe 0 ($1 - p = 0{,}1777$), elle conduit à une incertitude d'environ 0,010 sur la spécificité, tandis que le rappel et la précision, calculés sur des effectifs plus grands, sont connus à moins de 0,003. C'est ce qui justifie l'incertitude de $\pm$ 0,01 annoncée pour l'ensemble des valeurs reconstituées, qui est une borne supérieure.

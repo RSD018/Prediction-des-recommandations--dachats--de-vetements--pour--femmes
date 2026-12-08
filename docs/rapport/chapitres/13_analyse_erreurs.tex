@@ -1,0 +1,41 @@
+\chapter{Analyse détaillée des erreurs de classification}\label{chap:erreurs-detail}
+L'accuracy globale ne suffit pas à caractériser le comportement d'un classifieur lorsque les classes sont déséquilibrées. Le notebook \code{05\_error\_analysis.ipynb} étudie donc les erreurs par classe, compare les matrices de confusion des modèles, examine l'effet du seuil de décision et extrait des avis mal classés. Les résultats chiffrés de ce chapitre proviennent de \code{models/ensemble\_class\_metrics.csv} et \code{models/error\_analysis.csv}.
+
+\section{Matrice de confusion et métriques par classe}
+La classe 0 (\gl{non recommandé}) ne représente que 17,8\,\% du jeu de test, soit 834 avis sur 4\,693. Le Tableau~\ref{tab:confusions-exactes} présente les effectifs exacts exportés pour chaque modèle. TN correspond aux avis non recommandés correctement détectés, FP aux avis non recommandés prédits recommandés, FN aux avis recommandés prédits non recommandés et TP aux avis recommandés correctement détectés.
+
+\begin{ltab}[\footnotesize]{B{0.22}C{0.10}C{0.10}C{0.10}C{0.10}C{0.12}C{0.12}C{0.14}}{Matrices de confusion des modèles comparés (n = 4\,693)}{tab:confusions-exactes}{\hc{Modèle}&\hc{TN}&\hc{FP}&\hc{FN}&\hc{TP}&\hc{F1 (0)}&\hc{Rappel (0)}&\hc{Macro-F1}}
+AdaBoost & 729 & 105 & 205 & 3654 & \textbf{0,8247} & \textbf{0,8741} & 0,8920\\
+XGBoost & 700 & 134 & 176 & 3683 & 0,8187 & 0,8393 & 0,8892\\
+Soft Voting & 650 & 184 & 116 & 3743 & 0,8125 & 0,7794 & 0,8870\\
+Random Forest & 633 & 201 & 106 & 3753 & 0,8048 & 0,7590 & 0,8828\\
+Linear SVC & 682 & 152 & 140 & 3719 & 0,8237 & 0,8177 & \textbf{0,8929}\\
+\end{ltab}
+
+AdaBoost détecte 729 des 834 avis non recommandés, soit 87,41\,\%. Il manque donc 105 avis de cette classe. Le Linear SVC en détecte 682 (81,77\,%) et en manque 152. En contrepartie, le Linear SVC garde le meilleur macro-F1 parmi les cinq modèles du tableau. Ce constat explique pourquoi le meilleur modèle global et le meilleur modèle pour une classe donnée ne sont pas nécessairement les mêmes.
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.78\textwidth]{figures/gradient_boosting_confusion.png}
+\caption{Matrice de confusion du Gradient Boosting (figure exportée du notebook 04).}
+\label{fig:gb-confusion}
+\end{figure}
+
+\section{Effet du seuil de décision}
+Pour les modèles qui produisent un score continu, la classe prédite dépend d'un seuil. Abaisser ce seuil tend à augmenter le rappel de la classe minoritaire, mais peut aussi augmenter le nombre de faux positifs. Le notebook 05 trace cet effet et permet de comparer plusieurs seuils. Il faut cependant distinguer une \textbf{analyse exploratoire} d'une évaluation finale : le seuil ne doit pas être choisi en fonction du jeu de test puis évalué sur ce même jeu, car cela introduirait un biais optimiste. Une sélection rigoureuse du seuil doit être réalisée sur des prédictions hors-pli ou sur un jeu de validation séparé, puis évaluée une seule fois sur le test.
+
+\section{Erreurs communes et exemples ambigus}
+Le fichier \code{models/error\_analysis.csv} rassemble 4\,693 lignes du jeu de test, les étiquettes réelles, les scores de plusieurs modèles et des métadonnées (note, département, classe produit, âge, longueur du texte, titre et avis). Cette table permet de repérer :
+\begin{itemize}
+\item les avis pour lesquels plusieurs modèles se trompent simultanément ;
+\item les avis dont le score est proche du seuil, donc sensibles à une petite variation de décision ;
+\item les avis classés avec une forte confiance apparente mais dont la classe réelle est différente ;
+\item les différences de comportement entre modèles pour un même avis.
+\end{itemize}
+Les exemples conservés dans le fichier illustrent des textes ambivalents : un avis peut apprécier la coupe ou l'apparence tout en signalant une matière décevante, un défaut de fabrication ou une inquiétude sur la durabilité. Un classifieur peut alors rencontrer un décalage entre la tonalité de certaines phrases et le jugement global indiqué par la cible.
+
+\section{Variables et sous-groupes}
+Le notebook examine les taux d'erreur selon la note, le département et la longueur des avis. Ces découpages servent à diagnostiquer les zones où le modèle se trompe davantage ; ils ne prouvent pas à eux seuls que le département ou la longueur cause l'erreur. Les résultats doivent aussi être interprétés en tenant compte des effectifs de chaque sous-groupe : une catégorie rare peut présenter un taux instable.
+
+\section{Conséquences pour le choix du modèle}
+Si le coût principal est de manquer un avis négatif, AdaBoost constitue un candidat intéressant grâce à son rappel de 0,8741 sur la classe 0. Si l'on recherche un compromis global et une bonne qualité de classement, le Linear SVC reste préférable dans les expériences rapportées. Une application réelle devrait permettre de fixer le seuil en fonction du coût métier des faux positifs et des faux négatifs, après une validation indépendante. Les métriques et les matrices exactes complètent ainsi les estimations reconstituées du chapitre~\ref{chap:resultats}.
