@@ -1,4 +1,4 @@
-# 🛍️ Prédiction des Recommandations d'Achats — Women's E-Commerce Clothing Reviews
+﻿# 🛍️ Prédiction des Recommandations d'Achats — Women's E-Commerce Clothing Reviews
 
 [![Python](https://img.shields.io/badge/Python-3.x-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![scikit-learn](https://img.shields.io/badge/scikit--learn-ML%20classique-F7931E?logo=scikit-learn&logoColor=white)](https://scikit-learn.org/)
@@ -57,7 +57,6 @@ Prediction-des-recommandations--dachats--de-vetements--pour--femmes/
 │       └── reviews_clean.csv            # Dataset nettoyé (notebook 01)
 │
 ├── docs/
-│   ├── rapport/                         # Sources LaTeX du rapport
 │   └── rapport_data_mining_actualise.pdf # Rapport écrit du mini-projet
 │
 ├── models/                              # Modèles entraînés et résultats utilisés par l'application
@@ -227,7 +226,7 @@ Sorties : `models/nlp_hybrid_pipeline.pkl`, `models/hybrid_reco.pkl`, `reports/n
 
 ## 🖥️ Application Streamlit
 
-Fichier : `src/app.py`. Interface interactive avec **16 pages** (dont celles décrites dans [`docs/NOUVELLES_PAGES.md`](docs/NOUVELLES_PAGES.md)) :
+Fichier : `src/app.py`. Interface interactive avec **16 pages** :
 
 | Onglet | Contenu |
 |---|---|
